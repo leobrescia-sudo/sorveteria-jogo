@@ -1232,7 +1232,7 @@ function mover(dt){
   if(M.rastro.length>14)M.rastro.shift();
   tentaParede();
 }
-/* ===== boneco articulado em estilo desenho (cabeça da série + tronco, braços e pernas com juntas) =====
+/* ===== boneco articulado: esqueleto e animações (o desenho em anime 2D fica em anime2d.js) =====
    pose(animação, tempo, passada) devolve os ângulos; boneco() desenha em (0,0)=pés.
    phi = para onde ele olha em relação à câmera: 0 = de costas, PI = de frente. */
 const CORPOS={ /* camisa, calça, cabelo, extras. Personagem novo: campo "corpo" em personagens.json */
@@ -1286,68 +1286,6 @@ function osso(c,pts,cor,larg,tinta){
   if(tinta){c.strokeStyle=tinta;c.lineWidth=larg+3.4;c.stroke()}
   c.strokeStyle=cor;c.lineWidth=larg;c.stroke();
 }
-function forma(c,pts,cor,tinta){c.beginPath();pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();c.fillStyle=cor;c.fill();if(tinta){c.strokeStyle=tinta;c.lineWidth=1.8;c.lineJoin='round';c.stroke()}}
-const bolaC=(c,x,y,r,cor,tinta)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=cor;c.fill();if(tinta){c.strokeStyle=tinta;c.lineWidth=1.8;c.stroke()}};
-/* ---- reserva sem WebGL: boneco desenhado, também sem foto ---- */
-function cabeca(c,id,k,x,y,phi,giro,fantasma){
-  const co=Math.cos(phi),se=Math.sin(phi),T='#3a1c14';
-  c.save();c.translate(x,y);if(giro)c.rotate(giro);
-  if(fantasma){bolaC(c,0,0,17,fantasma);c.restore();return}
-  if(k.longo)forma(c,[[-16,-4],[16,-4],[15,20],[-15,20]],k.cabelo,T);
-  bolaC(c,0,0,15,k.pele,T);
-  c.fillStyle=k.cabelo;c.strokeStyle=T;c.lineWidth=1.8;c.beginPath();c.arc(0,-2,16,Math.PI*.95,Math.PI*2.05);c.fill();c.stroke();
-  if(co<.42){for(const l of [-1,1]){const ex=l*5.5+se*6;bolaC(c,ex,2,3.6,'#fff',T);bolaC(c,ex,2.6,2,'#3a2214')}c.beginPath();c.arc(se*6,7,3,.3,2.8);c.stroke()}
-  else bolaC(c,0,0,15.5,k.cabelo,T);
-  c.restore();
-}
-function sorveteNaMao(c,x,y,pedido){
-  forma(c,[[x-7,y-3],[x+7,y-3],[x,y+14]],'#f2b04e','#3a1c14');
-  (pedido||['morango']).slice(0,4).forEach((k,i)=>bolaC(c,x,y-8-i*8,7.5,S[k].c,'#3a1c14'));
-}
-/* reserva: a bebê no colo da Lu */
-function bebeNoColo(c){bolaC(c,4,-36,9,'#f7a8bd','#3a1c14');bolaC(c,-6,-45,8,'#f2bd92','#3a1c14');bolaC(c,-8,-46,1.3,'#3a2214');bolaC(c,-3,-46,1.3,'#3a2214')}
-/* opts: {pedido, caixa, patins, fantasma, sombraLado} */
-function boneco2D(c,id,P,phi,opts={}){
-  const k=corpoDe(id),E=esqueleto(P),co=Math.cos(phi),se=Math.sin(phi),T=opts.fantasma?null:'#3a1c14';
-  const v=q=>({x:q[0]*co+q[2]*se,y:-q[1],d:-q[0]*se+q[2]*co});
-  const cor=a=>opts.fantasma||a;
-  const pe=E.pe.map(v),pd=E.pd.map(v),be=E.be.map(v),bd=E.bd.map(v),quadril=v(E.quadril),peito=v(E.peito),cab=v(E.cabeca);
-  c.save();c.scale(k.esc*P.sx,k.esc*P.sy);
-  const perna=(j,sombra)=>{
-    osso(c,[j[0],j[1],j[2]],cor(k.pernaNua&&!k.calcaLonga?k.pele:k.calca),8.5,T);
-    if(!opts.fantasma){const f=j[2];forma(c,[[f.x-4.5,f.y-3],[f.x+4.5+se*3,f.y-3],[f.x+5.5+se*4,f.y+3],[f.x-5,f.y+3]],k.sapato||'#f4f4f4',T);
-      if(opts.patins){forma(c,[[f.x-6,f.y+1],[f.x+7,f.y+1],[f.x+7,f.y+5],[f.x-6,f.y+5]],'#d9485f',T);for(const d of [-4,4])bolaC(c,f.x+d,f.y+7,2.6,'#333')}}
-  };
-  const braco=(j,mao,segura)=>{
-    osso(c,[j[0],j[1],j[2]],cor(k.camisa),7.5,T);
-    if(k.mangaCurta&&!opts.fantasma)osso(c,[j[1],j[2]],k.pele,5.5);
-    bolaC(c,j[2].x,j[2].y,4.2,cor(k.pele),T);
-    if(segura&&!opts.fantasma)sorveteNaMao(c,j[2].x,j[2].y-4,opts.pedido);
-  };
-  const tronco=()=>{
-    const larg=13+9*Math.abs(co);
-    osso(c,[quadril,peito],cor(k.camisa),larg,T);
-    if(opts.fantasma)return;
-    /* sombra chapada de um lado */
-    osso(c,[{x:quadril.x+larg*.28,y:quadril.y},{x:peito.x+larg*.28,y:peito.y}],'#00000022',larg*.32);
-    const meio={x:(quadril.x+peito.x)/2,y:(quadril.y+peito.y)/2};
-    if(k.saia){const jy=(pe[1].y+pd[1].y)/2;forma(c,[[quadril.x-9,quadril.y-2],[quadril.x+9,quadril.y-2],[Math.max(pe[1].x,pd[1].x)+9,jy+4],[Math.min(pe[1].x,pd[1].x)-9,jy+4]],k.saia,T)}
-    if(k.avental){if(co<.2){const dx=se*6,a=larg*.36;forma(c,[[meio.x-a+dx,meio.y-6],[meio.x+a+dx,meio.y-6],[quadril.x+a+3+dx,quadril.y+9],[quadril.x-a-3+dx,quadril.y+9]],k.avental,T)}
-      else osso(c,[{x:quadril.x-larg*.42,y:quadril.y-4},{x:quadril.x+larg*.42,y:quadril.y-4}],k.avental,4)}
-    if(k.alca&&co<.3)osso(c,[{x:peito.x+larg*.4,y:peito.y+2},{x:quadril.x-larg*.4,y:quadril.y-2}],'#8a5230',3);
-    if(k.capuz&&co>-.2)bolaC(c,peito.x-se*7,peito.y+3,8,k.camisa,T);
-  };
-  const itens=[[ (pe[2].d+pe[1].d)/2+60,()=>perna(pe)],[(pd[2].d+pd[1].d)/2+60,()=>perna(pd)],[20,tronco],
-    [10,()=>cabeca(c,id,k,cab.x,cab.y-2,phi,P.flip?P.flip*(se>=0?1:-1):P.lean*se*.5,opts.fantasma)]];
-  for(const [j,mao,segura] of [[be,'e',false],[bd,'d',!!opts.pedido&&!opts.caixa]]){
-    const d=(j[1].d+j[2].d)/2; /* braço atrás fica atrás do tronco */
-    itens.push([d>4.5?40+d:-20+d,()=>braco(j,mao,segura)]);
-  }
-  if(opts.caixa&&!opts.fantasma)itens.push([co<0?0:30,()=>{const m=bd[2];forma(c,[[m.x-10,m.y-8],[m.x+10,m.y-8],[m.x+10,m.y+9],[m.x-10,m.y+9]],opts.caixa,T);forma(c,[[m.x-11,m.y-11],[m.x+11,m.y-11],[m.x+11,m.y-6],[m.x-11,m.y-6]],'#fff',T)}]);
-  itens.sort((a,b)=>b[0]-a[0]).forEach(i=>i[1]());
-  c.restore();
-  return E;
-}
 /* qual animação o Gabriel está fazendo agora */
 function animDoJogador(){
   const p=M.p,v=velAtual(),ph=p.passo*.75,t=M.t;
@@ -1400,468 +1338,25 @@ function morador(c,id,x,y,phi,anda){
   const periodo={parado:2.618,acena:.698,comemora:.449}[a],n=Math.floor((t%periodo)/periodo*8),q=n*periodo/8;
   boneco(c,id,pose(a,q,0),phi,{tempo:1,feliz:recebeu,cache:a+n+(recebeu?'r':''),...(recebeu?{pedido:M.carga.pedido}:{})});
 }
-/* ===== bonecos 3D de anime (WebGL puro): malha própria, cel shading, contorno =====
-   boneco(c,id,pose,phi,opts) desenha no canvas 2D com os pés em (0,0). Sem WebGL usa boneco2D. */
-const G3=(()=>{
-  try{
-    const cv=document.createElement('canvas');cv.width=cv.height=384;
-    /* desenho por software: sem suavização, que ali custa três vezes mais */
-    const t=document.createElement('canvas').getContext('webgl'),inf=t&&t.getExtension('WEBGL_debug_renderer_info');
-    const soft=inf&&/swiftshader|llvmpipe|software/i.test(t.getParameter(inf.UNMASKED_RENDERER_WEBGL));
-    const gl=cv.getContext('webgl',{alpha:true,antialias:!soft,premultipliedAlpha:true});
-    if(!gl)return null;
-    const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o};
-    const pr=gl.createProgram();
-    gl.attachShader(pr,sh(gl.VERTEX_SHADER,`
-      attribute vec3 aPos,aNor,aCor;attribute float aT,aOut;
-      uniform mat3 uN;uniform vec3 uA,uB,uEsc;uniform vec2 uR;uniform vec4 uCam;uniform float uLinha;
-      varying vec3 vN,vC;
-      void main(){
-        vec3 p=mix(uA,uB,aT)+uN*(aPos*uEsc*mix(uR.x,uR.y,aT));
-        vec3 n=normalize(uN*(aNor/uEsc));vN=n;vC=aCor;
-        p+=n*uLinha*aOut;
-        gl_Position=vec4(p.x*uCam.x,(p.y-uCam.w)*uCam.y,-p.z*uCam.z,1.0);
-      }`));
-    gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`
-      precision mediump float;varying vec3 vN,vC;uniform float uModo;uniform vec4 uFlat;
-      void main(){
-        if(uFlat.a>0.0){gl_FragColor=uFlat;return;}
-        if(uModo>0.5){gl_FragColor=vec4(vC*0.10+vec3(0.08,0.025,0.035),1.0);return;}
-        vec3 n=normalize(vN);float d=dot(n,normalize(vec3(-0.45,0.55,0.7)));
-        vec3 b=clamp(mix(vec3(dot(vC,vec3(0.3,0.59,0.11))),vC,1.22),0.0,1.0);
-        vec3 c=d>0.04?b:b*vec3(0.72,0.55,0.70);
-        if(d>0.91)c=c+vec3(0.09);
-        if(n.z<0.36&&d>0.1)c=c+vec3(0.17);
-        gl_FragColor=vec4(c,1.0);
-      }`));
-    gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error('link');
-    gl.useProgram(pr);
-    const a={},u={};
-    for(const n of ['aPos','aNor','aCor','aT','aOut'])a[n]=gl.getAttribLocation(pr,n);
-    for(const n of ['uN','uA','uB','uEsc','uR','uCam','uLinha','uModo','uFlat'])u[n]=gl.getUniformLocation(pr,n);
-    gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.frontFace(gl.CW);
-    return{cv,gl,a,u,perdeu:false};
-  }catch(e){return null}
-})();
-if(G3)G3.cv.addEventListener('webglcontextlost',e=>{e.preventDefault();G3.perdeu=true});
+/* ===== personagens em anime 2D: traço limpo, cel shading chapado, olhos grandes, cabelo em mechas.
+   Tudo desenhado por código (sem foto, sem 3D). O esqueleto de boneco.js dá as juntas; aqui elas são
+   vistas de frente, de lado ou de costas conforme phi (0 = de costas, PI = de frente). ===== */
+const G3=null; /* não há mais tela 3D */
+const TRACO='#3a1c14';
 
-/* ---------- contas ---------- */
-const v3={mais:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],menos:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],x:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],
-  norm:a=>{const n=Math.hypot(...a)||1;return[a[0]/n,a[1]/n,a[2]/n]},vet:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],meio:(a,b,k=.5)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]};
-const corRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-/* base (lado, eixo, frente) a partir de um eixo */
-function baseDe(eixo){const e=v3.norm(eixo);let s=v3.menos([1,0,0],v3.x(e,e[0]));if(Math.hypot(...s)<.1)s=[0,0,1];s=v3.norm(s);return[s,e,v3.vet(s,e)]}
-const BASE1=[[1,0,0],[0,1,0],[0,0,1]];
-const giraX=(v,a)=>{const c=Math.cos(a),s=Math.sin(a);return[v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c]};
-
-/* ---------- malhas ---------- */
-/* esfera partida no equador: serve para bolas, elipsoides e "cápsulas" (braços, pernas, tronco) */
-function malhaCapsula(nl,nf){
-  const pos=[],t=[],idx=[];
-  const anel=(ang,topo)=>{for(let j=0;j<=nl;j++){const f=j/nl*6.28318;pos.push(Math.cos(ang)*Math.sin(f),Math.sin(ang),Math.cos(ang)*Math.cos(f));t.push(topo)}};
-  for(let i=0;i<=nf;i++)anel(-1.5708+1.5708*i/nf,0);
-  for(let i=0;i<=nf;i++)anel(1.5708*i/nf,1);
-  const lin=2*(nf+1);
-  for(let i=0;i<lin-1;i++)for(let j=0;j<nl;j++){const a=i*(nl+1)+j,b=a+nl+1;idx.push(a,a+1,b,a+1,b+1,b)}
-  return{pos,t,idx};
-}
-/* construtor de peças fixas (cabeça): junta tudo numa malha só, com cor e contorno por vértice */
-function Peca(){
-  const d={pos:[],nor:[],cor:[],out:[],idx:[]};
-  const vert=(p,n,c,o)=>{d.pos.push(...p);d.nor.push(...n);d.cor.push(...c);d.out.push(o);return d.out.length-1};
-  const M={d,
-    /* elipsoide com raios r, orientado pela base b */
-    bola(c,r,cor,o=1,b=BASE1,ng=14,nf=10,manter){
-      const rgb=corRGB(cor),ini=d.out.length,fora=[];
-      for(let i=0;i<=nf;i++){const la=-1.5708+3.14159*i/nf;for(let j=0;j<=ng;j++){const lo=j/ng*6.28318,u=[Math.cos(la)*Math.sin(lo),Math.sin(la),Math.cos(la)*Math.cos(lo)];
-        fora.push(manter?!manter(u):false);
-        const p=[0,1,2].map(k=>c[k]+b[0][k]*u[0]*r[0]+b[1][k]*u[1]*r[1]+b[2][k]*u[2]*r[2]);
-        const n=v3.norm([0,1,2].map(k=>b[0][k]*u[0]/r[0]+b[1][k]*u[1]/r[1]+b[2][k]*u[2]/r[2]));
-        vert(p,n,rgb,o)}}
-      for(let i=0;i<nf;i++)for(let j=0;j<ng;j++){const a=i*(ng+1)+j,e=a+ng+1,q=(x,y,z)=>{if(!(fora[x]||fora[y]||fora[z]))d.idx.push(ini+x,ini+y,ini+z)};q(a,a+1,e);q(a+1,e+1,e)}
-    },
-    /* cone/tubo de A (raio r0) até B (raio r1), com pontas redondas */
-    tubo(A,B,r0,r1,cor,o=1,chato=1,ng=8){
-      const rgb=corRGB(cor),[s,e,f]=baseDe(v3.menos(B,A)),ini=d.out.length,m=MALHA_P;
-      for(let i=0;i<m.t.length;i++){const u=[m.pos[i*3],m.pos[i*3+1],m.pos[i*3+2]],t=m.t[i],R=t?r1:r0,C=t?B:A;
-        const p=[0,1,2].map(k=>C[k]+(s[k]*u[0]+e[k]*u[1]+f[k]*u[2]*chato)*R);
-        vert(p,v3.norm([0,1,2].map(k=>s[k]*u[0]+e[k]*u[1]+f[k]*u[2]/chato)),rgb,o)}
-      for(const i of m.idx)d.idx.push(ini+i);
-    },
-    fio(pts,r,cor,o=0){for(let i=1;i<pts.length;i++)M.tubo(pts[i-1],pts[i],r,r,cor,o)},
-    fecha(){const gl=G3.gl,buf=(dados,tipo=gl.ARRAY_BUFFER)=>{const b=gl.createBuffer();gl.bindBuffer(tipo,b);gl.bufferData(tipo,dados,gl.STATIC_DRAW);return b};
-      return{pos:buf(new Float32Array(d.pos)),nor:buf(new Float32Array(d.nor)),cor:buf(new Float32Array(d.cor)),out:buf(new Float32Array(d.out)),idx:buf(new Uint16Array(d.idx),gl.ELEMENT_ARRAY_BUFFER),n:d.idx.length,tris:d.idx.length/3}}
-  };
-  return M;
-}
-const MALHA_P=malhaCapsula(7,3);
-/* tronco de cone aberto entre os ângulos a0 e a1 (0 = frente): saia, avental, barra da roupa */
-function malhaArco(a0,a1,nl){const pos=[],t=[],idx=[];
-  for(let i=0;i<2;i++)for(let j=0;j<=nl;j++){const a=a0+(a1-a0)*j/nl;pos.push(Math.sin(a),0,Math.cos(a));t.push(i)}
-  for(let j=0;j<nl;j++){const a=j,b=a+nl+1;idx.push(a,a+1,b,a+1,b+1,b)}
-  return{pos,t,idx}}
-const ARCOS={};
-function arcoGL(tipo){
-  if(ARCOS[tipo])return ARCOS[tipo];
-  const m=tipo==='saia'?malhaArco(-3.1416,3.1416,20):malhaArco(-1.35,1.35,10),gl=G3.gl,buf=(d,t=gl.ARRAY_BUFFER)=>{const b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,d,gl.STATIC_DRAW);return b};
-  return ARCOS[tipo]={pos:buf(new Float32Array(m.pos)),t:buf(new Float32Array(m.t)),idx:buf(new Uint16Array(m.idx),gl.ELEMENT_ARRAY_BUFFER),n:m.idx.length};
-}
-let CAPSULA=null;
-function capsulaGL(){
-  if(CAPSULA)return CAPSULA;
-  const m=malhaCapsula(16,6),gl=G3.gl,buf=(d,t=gl.ARRAY_BUFFER)=>{const b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,d,gl.STATIC_DRAW);return b};
-  return CAPSULA={pos:buf(new Float32Array(m.pos)),t:buf(new Float32Array(m.t)),idx:buf(new Uint16Array(m.idx),gl.ELEMENT_ARRAY_BUFFER),n:m.idx.length};
-}
-
-/* ---------- cabeça de cada personagem (unidade = raio da cabeça) ---------- */
-/* ponto na superfície do rosto e a base que "olha para fora" ali */
-const sup=(x,y,k=1)=>{const z=Math.sqrt(Math.max(.05,1-x*x-y*y));return[x*k,y*k,z*k]};
-const olhando=n=>{const f=v3.norm(n),s=v3.norm(v3.vet([0,1,0],f));return[s,v3.vet(f,s),f]};
-function chapa(P,x,y,rx,ry,cor,k,rz=.05){const p=sup(x,y,k);P.bola(p,[rx,ry,rz],cor,0,olhando(sup(x,y)),12,8)}
-const tom=(h,m)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(h.slice(i,i+2),16)*m))).toString(16).padStart(2,'0')).join('');
-function olhosAbertos(k){
-  const P=Peca(),g=(k.olho||1)*1.12,iris=k.iris||'#6b3a1c';
-  for(const l of [-1,1]){const x=l*.38,y=-.09;
-    chapa(P,x,y,.22*g,.29*g,'#ffffff',.985,.07);
-    chapa(P,x*.97,y-.02,.17*g,.25*g,tom(iris,.55),1.035,.045);
-    chapa(P,x*.97,y-.07,.14*g,.18*g,tom(iris,1.35),1.06,.035);
-    chapa(P,x*.965,y-.02,.08*g,.13*g,'#160a08',1.085,.025);
-    chapa(P,x*.97+.065,y+.085,.065*g,.08*g,'#ffffff',1.125,.02);
-    chapa(P,x*.97-.06,y-.14,.033,.04,'#ffffff',1.125,.02);
-    P.fio([sup(x-.24*g,y+.17*g,1.075),sup(x-.1*g,y+.29*g,1.09),sup(x+.1*g,y+.29*g,1.09),sup(x+.24*g,y+.17*g,1.075)],(k.cilio||.036)*1.15,'#1c0c0a');
-    P.tubo(sup(x+l*.22*g,y+.19*g,1.08),sup(x+l*.32*g,y+.27*g,1.06),(k.cilio||.036)*1.1,.008,'#1c0c0a',0);
-  }
-  return P.fecha();
-}
-function olhosFelizes(k){
-  const P=Peca();
-  for(const l of [-1,1]){const x=l*.37;P.fio([sup(x-.19,-.14,1.04),sup(x-.08,-.02,1.05),sup(x+.08,-.02,1.05),sup(x+.19,-.14,1.04)],.043,'#2a140e')}
-  return P.fecha();
-}
-function bocaFeliz(k){const P=Peca(),y=k.bocaY??-.5;P.fio([sup(-.19,y+.04,1.03),sup(-.08,y-.04,1.03),sup(.08,y-.04,1.03),sup(.19,y+.04,1.03)],.03,'#8a3428');return P.fecha()}
-function bocaAberta(k){const P=Peca(),y=(k.bocaY??-.5)-.02;chapa(P,0,y,.19,.15,'#6e1f24',1.015,.06);chapa(P,0,y-.07,.12,.06,'#e8707c',1.06,.04);return P.fecha()}
-const FIB=n=>Array.from({length:n},(_,i)=>{const y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),a=i*2.39996;return[Math.cos(a)*r,y,Math.sin(a)*r]});
-/* casquete de cabelo: cobre tudo menos o rosto e o pescoço */
-function casquete(P,cor,{testa=.45,lado=-.15,nuca=-.55,r=1.09}={}){
-  P.bola([0,.02,-.02],[r,r,r],cor,1,BASE1,28,22,u=>{
-    if(u[2]>.3)return u[1]>testa-.22*Math.abs(u[0]);
-    if(u[2]>-.25)return u[1]>lado;
-    return u[1]>nuca;
-  });
-}
-function cabecaDe(k){
-  const P=Peca(),pele=k.pele,cab=k.cabelo,brilho=k.brilho||'#8a5a3a';
-  P.bola([0,0,0],[1,.99,.97],pele,1,BASE1,22,16);
-  P.bola([0,-.5,.2],[.54,.5,.66],pele,1,BASE1,16,10);P.tubo([0,-.6,.36],[0,-1.0,.46],.34,.09,pele,1);                        /* queixo */
-  for(const l of [-1,1]){P.bola([l*.98,-.12,-.02],[.13,.22,.14],pele,1);P.bola([l*1.04,-.12,.05],[.05,.11,.05],'#d98f6c',0)}
-  chapa(P,0,-.31,.022,.032,k.nariz||'#d2885f',1.02,.03);
-  if(!k.semBlush)for(const l of [-1,1])chapa(P,l*.6,-.34,.14,.075,k.blush||'#f09a8a',.99,.03);
-  for(const l of [-1,1]){const x=l*.37,y=k.sobrY??.33;P.fio([sup(x-.16,y+(l>0?.035:-.025),1.075),sup(x,y+.055,1.085),sup(x+.16,y+(l>0?-.025:.035),1.075)],k.sobr||.034,k.corSobr||cab)}
-  const estilo=k.estilo;
-  if(estilo==='cachos'){
-    casquete(P,cab,{testa:.5,lado:0,nuca:-.4,r:1.06});
-    FIB(90).forEach((u,i)=>{const rosto=u[2]>.25&&u[1]<.56,baixo=u[1]<(u[2]<-.3?-.3:.02);if(rosto||baixo)return;P.bola(v3.x(u,1.09),[.25,.23,.25],i%4?cab:'#6b3f26',1,olhando(u),9,7)});
-    for(const [a,b] of [[[-.55,.8,.62],[-.66,.34,.86]],[[-.2,.92,.72],[-.05,.5,1.02]],[[.15,.92,.74],[.36,.55,.98]],[[.5,.82,.62],[.72,.42,.8]],[[0,1.2,.1],[.22,1.52,.32]]])P.tubo(a,b,.21,.02,cab,1,.7);
-  }else if(estilo==='paraTras'){
-    casquete(P,cab,{testa:.66,lado:-.05,nuca:-.55,r:1.1});
-    /* topete penteado para trás, em ondas */
-    for(const [x,y] of [[-.55,.9],[-.18,1.02],[.2,1.0],[.56,.88]]){P.tubo([x*.8,.74,.74],[x,y+.16,.38],.2,.34,cab,1);P.tubo([x,y+.16,.38],[x*1.15,y*.9,-.55],.34,.24,cab,1);P.tubo([x*1.15,y*.9,-.55],[x*1.2,.3,-1.02],.24,.04,cab,1)}
-    P.fio([[-.3,1.02,.82],[-.34,1.44,.3],[-.5,1.18,-.5]],.028,brilho);P.fio([[.22,1.0,.84],[.3,1.42,.3],[.46,1.14,-.5]],.028,brilho);
-    for(const l of [-1,1]){P.tubo([l*.9,.5,.45],[l*1.1,-.02,-.2],.19,.05,cab);P.tubo([l*.88,.02,.42],[l*.9,-.3,.36],.09,.03,cab)}
-  }else if(estilo==='canal'){ /* cabelo na altura do queixo, ondulado (Ana) */
-    casquete(P,cab,{testa:.55,lado:-.1,nuca:-.7,r:1.1});
-    for(const l of [-1,1]){P.tubo([l*.78,.68,.4],[l*1.12,-.05,.12],.34,.3,cab,1,.8);P.tubo([l*1.12,-.05,.12],[l*.94,-.86,.2],.3,.1,cab,1,.8);P.tubo([l*.9,.2,-.4],[l*.78,-.88,-.45],.4,.18,cab);P.tubo([l*.04,1.02,.52],[l*.86,.42,.7],.22,.08,cab,1,.55)}
-    P.tubo([0,.1,-.75],[0,-.78,-.68],.66,.5,cab,1,.6);
-    for(const l of [-1,1])P.fio([[l*.12,1.14,.48],[l*.7,.86,.7],[l*1.05,.2,.55]],.022,'#e4e4ea');
-  }else if(estilo==='coque'){
-    casquete(P,cab,{testa:.55,lado:-.1,nuca:-.55,r:1.08});
-    P.bola([0,1.22,-.3],[.5,.42,.46],cab);P.bola([.14,1.5,-.26],[.28,.24,.26],cab);P.bola([0,.99,-.26],[.34,.1,.34],'#4a2a18',0);
-    for(const l of [-1,1]){P.tubo([l*.02,1.0,.6],[l*.88,.46,.66],.23,.1,cab,1,.55);
-      P.fio([[l*.9,.42,.56],[l*1.09,.05,.4],[l*.99,-.3,.44],[l*1.07,-.66,.3],[l*.96,-.9,.34]],.042,cab,1)}
-  }else if(estilo==='franja'){ /* chanel liso com franja reta (menina) */
-    casquete(P,cab,{testa:.62,lado:-.3,nuca:-.7,r:1.11});
-    for(let x=-.72;x<=.73;x+=.24)P.tubo([x*.75,.93,.6],[x*1.02,.4,.96-Math.abs(x)*.28],.19,.13,cab,1,.55);
-    for(const l of [-1,1]){P.tubo([l*.82,.55,.3],[l*1.06,-.62,.16],.34,.3,cab,1,.85);P.tubo([l*.86,.3,-.4],[l*.92,-.66,-.36],.4,.3,cab)}
-    P.tubo([0,.3,-.72],[0,-.62,-.66],.72,.62,cab,1,.6);
-    P.fio([[-.6,.9,.72],[0,1.1,.62],[.55,.94,.7]],.035,brilho);
-    /* presilha de estrela */
-    const c=sup(.72,.52,1.2),b=olhando(sup(.72,.52));
-    for(let i=0;i<5;i++){const a=i*1.2566,p=[0,1,2].map(j=>c[j]+(b[0][j]*Math.sin(a)+b[1][j]*Math.cos(a))*.27);P.tubo(c,p,.1,.015,'#ffd23a',1,.5)}
-    P.bola(c,[.1,.1,.07],'#ffd23a',0,b);
-  }else if(estilo==='medio'||estilo==='longo'){
-    const fim=estilo==='longo'?-2.55:-1.3;
-    casquete(P,cab,{testa:.56,lado:-.15,nuca:-.7,r:1.1});
-    P.tubo([0,.25,-.62],[0,fim,-.82],.86,estilo==='longo'?.66:.6,cab,1,.46,12);
-    for(const l of [-1,1]){P.tubo([l*.76,.68,.3],[l*1.1,-.25,-.06],.2,.21,cab,1,.7);P.tubo([l*1.1,-.25,-.06],[l*(estilo==='longo'?.92:1.04),fim*.92,-.22],.21,.08,cab,1,.7);
-      P.tubo([l*.5,.1,-.7],[l*.66,fim*1.03,-.66],.36,.12,cab,1,.6)}
-    if(estilo==='medio'){P.tubo([-.5,1.0,.5],[.9,.3,.72],.3,.08,cab,1,.5);P.tubo([-.55,.95,.55],[-.98,.3,.55],.22,.1,cab,1,.6)}
-    else for(const l of [-1,1]){P.tubo([l*.03,1.04,.52],[l*.88,.3,.68],.23,.09,cab,1,.5);P.fio([[l*.95,-.7,.34],[l*1.0,-1.4,.3],[l*.88,-2.0,.24]],.03,brilho)}
-    P.fio([[-.62,.92,.68],[0,1.13,.55],[.6,.93,.66]],.03,brilho);
-  }else if(estilo==='curto'){
-    casquete(P,cab,{testa:.6,lado:.05,nuca:-.35,r:1.07});
-    for(const [a,b,r] of [[[-.55,.92,.45],[-.1,1.12,.85],.26],[[-.1,.98,.55],[.5,1.02,.82],.25],[[.3,1.04,.4],[.86,.72,.62],.22],[[-.3,1.14,0],[.4,1.28,.3],.25]])P.tubo(a,b,r,.08,cab,1,.8);
-    for(const l of [-1,1])P.tubo([l*.93,.45,.35],[l*.96,-.05,.28],.13,.05,cab);
-  }else if(estilo==='bebe'){
-    casquete(P,cab,{testa:.66,lado:.12,nuca:-.3,r:1.04});
-    for(const x of [-.3,-.05,.2])P.tubo([x*.6,.94,.56],[x+.12,.6,.9],.11,.02,cab,1,.5);
-    for(const l of [-1,1]){P.bola([l*.72,.88,-.05],[.16,.16,.16],'#f2708a');P.bola([l*.96,1.1,-.08],[.3,.28,.28],cab);P.bola([l*1.14,1.24,-.1],[.19,.18,.18],cab);
-      for(const dy of [-.1,.14])P.bola([l*.8+.02,.84+dy*.6,.12+dy*.2],[.17,.11,.09],'#ff8fa8',1)}
-  }
-  if(estilo!=='cachos'&&estilo!=='paraTras'&&estilo!=='bebe'){
-    for(const [x,y,t] of [[-.5,.5,.14],[-.2,.55,.17],[.14,.53,.15],[.46,.5,.13]])P.tubo([x*.7,.98,.62],[x+.09,y,1.01-Math.abs(x)*.3],t,.008,cab,0,.4);
-    for(const l of [-1,1])P.tubo([l*.8,.62,.6],[l*.93,-.12,.62],.15,.008,cab,0,.5);
-  }
-  if(estilo!=='cachos'){
-    const luz=tom(cab,cab==='#c9c9c9'||cab==='#b9b9bd'?1.18:1.6);
-    for(const [a,b] of [[-.66,-.4],[-.34,-.02],[.06,.3],[.38,.62]]){const m=(a+b)/2,q=(x,y)=>{const z=Math.sqrt(Math.max(.1,1-x*x-y*y));return[x*1.17,y*1.17,z*1.17]};
-      P.tubo(q(a,.73),q(m,.8),.008,.036,luz,0,.5);P.tubo(q(m,.8),q(b,.73),.036,.008,luz,0,.5)}
-  }
-  if(k.bigode){const c=k.bigode,m=sup(0,-.39,1.05);
-    for(const l of [-1,1]){P.tubo(v3.mais(m,[0,.02,.02]),sup(l*.3,-.47,1.07),.11*k.bg,.085*k.bg,c,1,.6);P.tubo(sup(l*.3,-.47,1.07),sup(l*.5,-.4,1.03),.085*k.bg,.02,c,1,.6)}}
-  if(k.oculos){const cor=k.oculos;
-    for(const l of [-1,1]){const c=[l*.39,-.09,1.12],pts=[];for(let i=0;i<=18;i++){const a=i/18*6.283;pts.push([c[0]+Math.cos(a)*.3,c[1]+Math.sin(a)*.3,c[2]-Math.abs(Math.cos(a))*(Math.sign(Math.cos(a))===l?.1:0)])}P.fio(pts,.024,cor);
-      P.fio([[l*.68,-.06,1.04],[l*1.02,-.06,.55],[l*1.06,-.1,0]],.022,cor)}
-    P.fio([[-.09,-.03,1.13],[0,.02,1.16],[.09,-.03,1.13]],.022,cor)}
-  if(k.brinco)for(const l of [-1,1])P.bola([l*1.04,-.32,.02],[.06,.06,.06],'#f4d24a',0);
-  return P.fecha();
-}
 const APARENCIA={ /* traços de cada um; personagem novo: campo "corpo" em personagens.json */
-  padrao:{estilo:'curto',r:13.5},
-  gabriel:{estilo:'cachos',r:13.6,iris:'#6b3a1c',brilho:'#8a5a3a'},
-  francisco:{estilo:'paraTras',r:13,corSobr:'#e2e2e6',sobr:.07,sobrY:.27,bigode:'#d2d2d8',bg:1.25,olho:.74,cilio:.03,bocaY:-.64,brilho:'#ececf0',iris:'#4a2c1a',semBlush:1,nariz:'#b9724c'},
-  ana:{estilo:'canal',r:13,oculos:'#a8894a',olho:.82,brilho:'#e4e4ea',corSobr:'#9a9aa0',iris:'#5a3a22'},
-  helena:{estilo:'coque',r:12.8,oculos:'#8a6a34',iris:'#7a4520',brilho:'#a06a44'},
-  menina:{estilo:'franja',r:14,olho:1.18,iris:'#7a3f1a',brilho:'#8a5636'},
-  maemenina:{estilo:'medio',r:12.8,iris:'#7a4520'},
-  mae:{estilo:'longo',r:12.5,iris:'#4a2a18',brilho:'#6a442c',brinco:1},
-  pai:{estilo:'curto',r:12,bigode:'#2a1a12',bg:.85,olho:.8,bocaY:-.6,semBlush:1,iris:'#3a2214',sobr:.055,nariz:'#a9693f'},
-  bebe:{estilo:'bebe',r:15.5,olho:1.2,iris:'#3a2214',sobr:.022,bocaY:-.52,blush:'#f4a0a0'}
+  padrao:{estilo:'curto',r:13.5,iris:'#4a2c1a'},
+  gabriel:{estilo:'cachos',r:13.6,iris:'#7a3f1c',brilho:'#8f5a38'},
+  francisco:{estilo:'paraTras',r:13,corSobr:'#e6e6ea',sobr:1.7,bigode:'#dcdce2',bg:1.25,olho:.72,brilho:'#ffffff',semBlush:1,rugas:1},
+  ana:{estilo:'canal',r:13,oculos:'#a8894a',olho:.82,brilho:'#f0f0f4',corSobr:'#9a9aa0',iris:'#5a3a22',rugas:1},
+  helena:{estilo:'coque',r:12.8,oculos:'#8a6a34',iris:'#7a4520',brilho:'#a86e48',cilios:1},
+  menina:{estilo:'franja',r:14,olho:1.2,iris:'#8a4a1f',brilho:'#80503a',cilios:1},
+  maemenina:{estilo:'medio',r:12.8,iris:'#7a4520',brilho:'#80503a',cilios:1},
+  mae:{estilo:'longo',r:12.5,iris:'#5a321c',brilho:'#6e4630',brinco:1,cilios:1},
+  pai:{estilo:'curto',r:12,bigode:'#2a1a12',bg:.8,olho:.82,semBlush:1,iris:'#3a2214',sobr:1.6},
+  bebe:{estilo:'bebe',r:15.5,olho:1.22,iris:'#3a2214',sobr:.6,cilios:1}
 };
 const aparencia=id=>({...CORPOS.padrao,...APARENCIA.padrao,...corpoDe(id),...APARENCIA[id]});
-const MALHAS={};
-function malhasDe(id){
-  if(!MALHAS[id]){const k=aparencia(id);MALHAS[id]={k,cabeca:cabecaDe(k),abertos:olhosAbertos(k),felizes:olhosFelizes(k),sorriso:bocaFeliz(k),aberta:bocaAberta(k)}}
-  return MALHAS[id];
-}
-
-/* ---------- desenho ---------- */
-let VISTA=null; /* matriz mundo do boneco -> tela, por desenho */
-const aplica=(M,v)=>[M[0][0]*v[0]+M[1][0]*v[1]+M[2][0]*v[2],M[0][1]*v[0]+M[1][1]*v[1]+M[2][1]*v[2],M[0][2]*v[0]+M[1][2]*v[1]+M[2][2]*v[2]];
-function matriz(b){const{gl,u}=G3,c=b.map(v=>aplica(VISTA,v));gl.uniformMatrix3fv(u.uN,false,[...c[0],...c[1],...c[2]])}
-let LISTA=[];
-/* peça dinâmica: cápsula de A a B */
-const cap=(A,B,r0,r1,cor,o=1,chato=1)=>LISTA.push({A,B,R:[r0,r1],cor:corRGB(cor),o,b:null,esc:[1,1,chato]});
-const oval=(C,r,cor,o=1,b=BASE1)=>LISTA.push({A:C,B:C,R:[1,1],cor:corRGB(cor),o,b,esc:r});
-const pano=(tipo,A,B,r0,r1,cor,chato=1,o=1)=>{let[s,e,f]=baseDe(v3.menos(B,A));if(f[2]<0){s=v3.x(s,-1);f=v3.x(f,-1)}
-  LISTA.push({tipo,A,B,R:[r0,r1],cor:corRGB(cor),o,b:[s,e,f],esc:[1,1,chato]})};
-const fixa=(m,c,b,r)=>LISTA.push({m,A:c,B:c,R:[1,1],b,esc:[r,r,r]});
-function passa(linha,contorno){
-  const{gl,a,u}=G3;
-  gl.uniform1f(u.uModo,contorno?1:0);gl.uniform1f(u.uLinha,contorno?linha:0);
-  if(contorno){gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT)}else gl.disable(gl.CULL_FACE);
-  for(const p of LISTA){
-    if(contorno&&!p.m&&(!p.o||p.tipo))continue;
-    matriz(p.b||baseDe(v3.menos(p.B,p.A)));
-    gl.uniform3fv(u.uA,aplica(VISTA,p.A));gl.uniform3fv(u.uB,aplica(VISTA,p.B));
-    gl.uniform2f(u.uR,p.R[0],p.R[1]);gl.uniform3fv(u.uEsc,p.esc);
-    if(p.m){
-      for(const [n,q,t] of [['aPos',p.m.pos,3],['aNor',p.m.nor,3],['aCor',p.m.cor,3],['aOut',p.m.out,1]]){gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.enableVertexAttribArray(a[n]);gl.vertexAttribPointer(a[n],t,gl.FLOAT,false,0,0)}
-      gl.disableVertexAttribArray(a.aT);gl.vertexAttrib1f(a.aT,0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,p.m.idx);gl.drawElements(gl.TRIANGLES,p.m.n,gl.UNSIGNED_SHORT,0);
-    }else{
-      const cp=p.tipo?arcoGL(p.tipo):capsulaGL();
-      gl.bindBuffer(gl.ARRAY_BUFFER,cp.pos);for(const n of ['aPos','aNor']){gl.enableVertexAttribArray(a[n]);gl.vertexAttribPointer(a[n],3,gl.FLOAT,false,0,0)}
-      gl.bindBuffer(gl.ARRAY_BUFFER,cp.t);gl.enableVertexAttribArray(a.aT);gl.vertexAttribPointer(a.aT,1,gl.FLOAT,false,0,0);
-      gl.disableVertexAttribArray(a.aCor);gl.vertexAttrib3f(a.aCor,...p.cor);gl.disableVertexAttribArray(a.aOut);gl.vertexAttrib1f(a.aOut,1);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,cp.idx);gl.drawElements(gl.TRIANGLES,cp.n,gl.UNSIGNED_SHORT,0);
-    }
-  }
-}
-/* monta a lista de peças do corpo nesta pose */
-function monta(id,P,opts){
-  const colo=id==='mae'; /* a Lu carrega a bebê: braços em volta dela em qualquer animação */
-  if(colo)P={...P,flip:0};
-  const M=malhasDe(id),k=M.k,E=esqueletoAnime(id,P);LISTA=[];moldeNovo();
-  const C=(x,y,z)=>[E.peito[0]+x,E.peito[1]+y,E.peito[2]+z]; /* ponto a partir do peito */
-  if(colo){ /* um braço apoia as costas da bebê, o outro faz de assento */
-    E.be=[E.be[0],C(-14.5,-13,4),C(-10.5,-9,11.5)];
-    E.bd=[E.bd[0],C(12,-15,5),C(-3,-17.5,13)];
-  }
-  const {mais,menos,x:vx,meio,norm}=v3;
-  const flip=P.flip||0;
-  const eixo=norm(menos(E.peito,E.quadril)),bt=baseDe(eixo),[sx,sy,sz]=bt;
-  const T=(x,y,z)=>[0,1,2].map(i=>E.quadril[i]+sx[i]*x+sy[i]*y+sz[i]*z); /* ponto no tronco */
-  const alt=Math.hypot(...menos(E.peito,E.quadril));
-  const bb=id==='bebe',saia=bb?null:k.saia,calca=bb?k.saia||k.calca:k.calca,pele=k.pele;
-  const fem=FEMININOS.includes(k.estilo),nua=saia&&!k.calcaLonga,crianca=porte(id).perna<1.2;
-  const lat=sx,dobra=tom(k.camisa,.72),dobraC=tom(calca,.7);
-  /* pernas: coxa, joelho, panturrilha e tornozelo num traço só */
-  [E.pe,E.pd].forEach(([q,j,p],i)=>{
-    const l=i?1:-1,a=[q[0]*.55,q[1]+1,q[2]],jo=[j[0]*.74,j[1],j[2]],fi=[p[0]*.74,p[1]+1,p[2]];
-    const coxa=meio(a,jo,.45),pant=mais(meio(jo,fi,.3),[0,0,-.6]),g=bb?1.3:crianca?.95:1;
-    if(nua){
-      tubo3([[a,3.6,3.6],[coxa,3*g,3*g],[jo,2.1*g,2.2*g],[pant,2.45*g,2.6*g],[fi,1.35*g,1.45*g]],pele,{lado:lat});
-      if(k.meia)tubo3([[meio(jo,fi,.55),2.15,2.25],[meio(jo,fi,.75),1.9,2],[fi,1.6,1.7]],k.meia,{lado:lat});
-    }else{
-      tubo3([[a,4.3*g,4.3*g],[coxa,3.6*g,3.7*g],[jo,2.85*g,3*g],[pant,2.9*g,3.1*g],[meio(jo,fi,.8),2.4*g,2.5*g],[meio(jo,fi,.94),2.7*g,2.8*g]],calca,{lado:lat});
-      tubo3([[meio(jo,fi,.9),2.9*g,3*g],[meio(jo,fi,.97),2.8*g,2.9*g]],tom(calca,.82),{lado:lat});
-      for(const [u,v] of [[-.14,0],[.04,.9]]){const c=mais(meio(a,jo,1+u),[0,0,3*g]);risco([mais(c,[-2*g,v,-.8]),mais(c,[0,v-.7,0]),mais(c,[2*g,v+.2,-.8])],.22,dobraC)}
-      if(k.bolsos){const c=mais(meio(a,jo,.62),[0,0,3.9*g]);risco([mais(c,[-2.2,1.6,-.6]),mais(c,[-2,-1.8,-.6]),mais(c,[0,-2.6,0]),mais(c,[2,-1.8,-.6]),mais(c,[2.2,1.6,-.6]),mais(c,[-2.2,1.6,-.6])],.22,dobraC)}
-    }
-    const pe=v=>mais(p,giraX(v,flip));
-    if(bb){oval(pe([0,0,1.4]),[2.8,2.2,3.8],'#ffffff')}
-    else sapato3(p,flip,k.sapato||'#f4f4f4',k.sola||(k.sapato?'#3a2418':'#d9485f'));
-    if(opts.patins){oval(pe([0,-3.6,2]),[2.6,1.2,6],'#d9485f');for(const z of [-1.6,5.4])oval(pe([0,-5.2,z]),[1.9,1.9,1.9],'#2a2a30')}
-  });
-  /* tronco: quadril, cintura, peito e ombros */
-  const forte=fem?0:crianca?.3:1;
-  const cin=5.2+forte*1.1,pei=7.3+forte*1.2,omb=7.9+forte*1.6;
-  const tr=(y,rx,rz,z=0)=>[T(0,y,z),rx,rz];
-  tubo3([tr(-3.5,4.6,3.6),tr(-.5,7.2,5),tr(3,7,4.9),tr(7,cin+.3,4)],saia||calca,{lado:lat,n:18});
-  tubo3([tr(4,cin+1.5,4.7),tr(7.5,cin,4),tr(alt*.55,cin+.9,4.4),tr(alt-7,pei,fem?5.6:5.4,fem?.5:0),tr(alt-2.8,omb,4.8),tr(alt-.2,omb*.7,3.9),tr(alt+1.3,3.2,2.9)],k.camisa,{lado:lat,n:18});
-  tubo3([tr(3.6,cin+1.75,4.95),tr(4.7,cin+1.65,4.85)],tom(k.camisa,.8),{lado:lat,n:18}); /* barra da blusa */
-  if(!k.avental){ /* dobras da roupa */
-    for(const l of [-1,1]){risco([T(l*cin*.95,10.5,2.6),T(l*cin*.5,9,4.3),T(l*1,9.6,4.5)],.24,dobra);risco([T(l*(omb-1.6),alt-6,3.9),T(l*(omb-3),alt-9,5.2),T(l*(omb-5),alt-10,5.5)],.22,dobra)}
-  }
-  if(!saia&&!bb)tubo3([tr(2.6,7.15,5.05),tr(4,7,4.9)],'#4a2a1c',{lado:lat,n:18}); /* cinto */
-  if(saia){const jm=meio(E.pe[1],E.pd[1]),fim=meio(T(0,2,0),jm,k.saiaLonga?1.5:.86),r=k.saiaLonga?9.6:11;
-    tubo3([[T(0,6,0),cin+.5,4.2],[meio(T(0,5,0),fim,.35),7.6+(r-9)*.4,6],[meio(T(0,5,0),fim,.7),r*.9,r*.72],[fim,r,Math.max(r*.8,Math.abs(E.pe[2][2]-E.pd[2][2])*(k.saiaLonga?.52:.3)+3)]],saia,{lado:lat,n:28,onda:.07});
-    tubo3([[T(0,6.4,0),cin+.8,4.5],[T(0,4.6,0),cin+1,4.7]],tom(saia,.78),{lado:lat,n:18})}
-  /* pescoço */
-  tubo3([[mais(E.peito,vx(sy,-1)),2.6,2.4],[mais(E.peito,vx(sy,3)),2.1,2],[mais(E.peito,vx(sy,7)),2.3,2.2]],pele,{o:0,lado:lat});
-  if(k.avental){const a=k.avental,jm=meio(E.pe[1],E.pd[1]);
-    pano('frente',T(0,3,0),T(0,alt-5,0),8.2,7.6,a,.78);
-    pano('frente',T(0,5,0),mais(meio(T(0,4,0),jm,1.0),[0,0,2]),8.3,9.4,a,.8);
-    for(const l of [-1,1]){cap(T(l*3.2,alt-7,6),T(l*2.6,alt+.6,3.2),.7,.7,a,0);risco([T(l*4,1,7),T(l*4.6,-7,7.6)],.25,tom(a,.65))}
-    cap(T(-7.6,4.6,3),T(-3.6,4.6,6.4),.9,.9,a,0);cap(T(-3.6,4.6,6.4),T(3.6,4.6,6.4),.9,.9,a,0);cap(T(3.6,4.6,6.4),T(7.6,4.6,3),.9,.9,a,0);
-    risco([T(-3.4,1.6,6.9),T(3.4,1.6,6.9)],.3,tom(a,.65))}
-  if(k.capuz){cap(T(-4.6,alt-1,-3.8),T(4.6,alt-1,-3.8),3.8,3.8,k.camisa);oval(T(0,alt-5,-5.4),[5.6,5,3.2],k.camisa,1,bt);
-    for(const l of [-1,1]){cap(T(l*2.2,alt-1,4.6),T(l*2.6,alt-9,6.4),.45,.45,'#f2f2f2',0);oval(T(l*2.6,alt-10,6.4),[.75,1.1,.75],'#f2f2f2',0)}}
-  if(k.gola||(!k.capuz&&!bb))for(const l of [-1,1])tubo3([[T(l*.6,alt-1.4,4.4),1,.45],[T(l*2.8,alt-.6,4.2),1.3,.5],[T(l*3.9,alt-2.8,4.8),.25,.2]],k.gola||tom(k.camisa,.86),{o:.5,n:8});
-  if(k.cracha){oval(T(4.4,alt-9,5.8),[1.7,1.2,.45],'#ffffff',1,bt)}
-  if(k.botoes&&!bb)for(const h of [alt-7,alt-11,alt-15])oval(T(0,h,h>alt-9?5.9:4.9),[.7,.7,.5],k.botoes,0,bt);
-  if(k.alca){const c='#8a5230';cap(T(5.6,alt-.6,3.4),T(0,alt*.55,5.6),.8,.8,c,0);cap(T(0,alt*.55,5.6),T(-6.6,5,3.4),.8,.8,c,0);cap(T(5.6,alt-.6,-3.4),T(0,alt*.55,-5.6),.8,.8,c,0);cap(T(0,alt*.55,-5.6),T(-6.6,5,-4),.8,.8,c,0);
-    if(k.bolsa)oval(T(-9.4,1,0),[3,4.6,5],c,1,bt)}
-  /* braços e mãos */
-  [E.be,E.bd].forEach(([q0,j,m],i)=>{
-    const l=i?1:-1,q=meio(q0,T(0,alt-3,0),(10.5-omb+1.6)/10.5),g=bb?1.25:fem||crianca?.92:1.05;
-    const d=v3.menos(m,j),pu=meio(j,m,.86),ombro=meio(q,T(0,alt-2,0),.35);
-    if(k.mangaCurta){
-      tubo3([[ombro,2.4*g,2.4*g],[meio(q,j,.14),3*g,3*g],[meio(q,j,.62),2.7*g,2.7*g]],k.camisa);
-      tubo3([[meio(q,j,.58),2.9*g,2.9*g],[meio(q,j,.68),2.85*g,2.85*g]],tom(k.camisa,.8));
-      tubo3([[meio(q,j,.5),2.1*g,2.1*g],[j,1.7*g,1.7*g],[meio(j,m,.25),1.95*g,1.95*g],[pu,1.25*g,1.2*g]],pele);
-    }else{
-      tubo3([[ombro,2.4*g,2.4*g],[meio(q,j,.16),3.1*g,3.1*g],[j,2.3*g,2.3*g],[meio(j,m,.3),2.45*g,2.45*g],[pu,2.1*g,2.1*g]],k.camisa);
-      tubo3([[meio(j,m,.76),2.35*g,2.35*g],[pu,2.3*g,2.3*g]],k.punho||tom(k.camisa,.82));
-      risco([mais(j,[-1.6,1.4,2]),mais(j,[0,.6,2.5]),mais(j,[1.6,1.2,2])],.22,dobra);
-      tubo3([[pu,1.3,1.2],[meio(j,m,.95),1.25,1.15]],pele,{o:0});
-    }
-    mao3(meio(j,m,.96),d,pele,l,bb?1.15:crianca?.95:1.05);
-  });
-  if(colo){
-    const Cb=(x,y,z)=>C(x-.8,y-1.8,z); /* um pouco abaixo do queixo da mãe */
-    const B=malhasDe('bebe'),bk=B.k,bpele=bk.pele,t=opts.tempo??0,macacao=bk.saia||bk.calca,blusa=bk.camisa;
-    tubo3([[Cb(-4,-16.5,11),3,3],[Cb(-4,-14.5,11),5,4.5],[Cb(-4.2,-12,10.8),4.4,3.9],[Cb(-4.4,-9.5,10.6),4.2,3.6]],macacao,{n:16});
-    tubo3([[Cb(-4.4,-10,10.6),4.3,3.7],[Cb(-4.5,-8,10.6),3.9,3.3],[Cb(-4.8,-6.2,10.8),2,1.9]],blusa,{n:16});
-    for(const l of [-1,1]){risco([Cb(-4+l*2,-10,14.4),Cb(-4+l*2.7,-7.6,13.4),Cb(-4+l*2.6,-6.6,12)],.5,macacao);oval(Cb(-4+l*2,-10.4,14.6),[.65,.65,.5],'#f4d24a',0)
-      const a=Cb(-4+l*2,-15,11.5),j=Cb(-4+l*4.6,-16,15.8),f=Cb(-4+l*4.8,-20.6,15.6); /* perninhas dobradas */
-      tubo3([[a,2.9,2.9],[meio(a,j,.55),2.7,2.7],[j,2.2,2.2],[meio(j,f,.45),1.9,1.9]],macacao,{n:10});
-      tubo3([[meio(j,f,.4),1.75,1.75],[f,1.25,1.25]],bpele,{n:10});
-      tubo3([[Cb(-4+l*4.8,-21,14.8),1.5,1.4],[Cb(-4+l*5,-21.4,16.6),1.8,1.5],[Cb(-4+l*5.1,-21.6,17.8),1.3,1.1]],'#ffffff',{n:10})}
-    const braco=(a,j,m,l)=>{tubo3([[a,2.1,2.1],[j,1.7,1.7],[meio(j,m,.4),1.6,1.6]],blusa,{n:10});tubo3([[meio(j,m,.35),1.4,1.4],[m,1,1]],bpele,{n:10});mao3(m,v3.menos(m,j),bpele,l,.62)};
-    braco(Cb(-1.4,-8.2,11.5),Cb(2.2,-10.8,12.2),Cb(3,-8.2,10.4),1);
-    braco(Cb(-7.6,-8.2,11.5),Cb(-9.4,-11.4,14),Cb(-6.6,-11,15.8),-1);
-    const bh=[[1,0,0],v3.norm([.14,.99,0]),[0,0,1]];bh[0]=v3.norm(v3.vet(bh[1],bh[2]));
-    const centro=Cb(-5.4,-1.2,11.5),rb=7.2;
-    fixa(B.cabeca,centro,bh,rb);fixa((t%2.9)<.14?B.felizes:B.abertos,centro,bh,rb);fixa(B.sorriso,centro,bh,rb);
-  }
-  /* o pedido */
-  const mao=colo?C(8,-9,14):E.bd[2];
-  if(opts.pedido&&!opts.caixa){const base=mais(mao,[0,-5,2.5]),topo=mais(mao,[0,6,2.5]);cap(base,topo,.6,4,'#e8a44a');
-    opts.pedido.slice(0,4).forEach((s,i)=>{oval(mais(topo,[0,2.4+i*6.2,0]),[4.4,4,4.4],S[s].c)})}
-  if(opts.caixa){oval(mais(mao,[0,0,3]),[7,6,6],opts.caixa);oval(mais(mao,[0,5.5,3]),[7.6,1.8,6.6],'#ffffff')}
-  /* cabeça */
-  const rh=k.r*porte(id).cabeca,gira=(flip||0)+P.lean*.45,bh=[[1,0,0],giraX([0,1,0],gira),giraX([0,0,1],gira)];
-  const centro=mais(E.cabeca,vx(bh[1],rh-12.6));
-  fixa(M.cabeca,centro,bh,rh);
-  const t=opts.tempo??0,pisca=((t+id.length*.7)%3.4)<.12;
-  fixa(opts.feliz||pisca?M.felizes:M.abertos,centro,bh,rh);
-  if((opts.boca||0)>.12){const a=Math.min(1,opts.boca);LISTA.push({m:M.aberta,A:centro,B:centro,R:[1,1],b:bh,esc:[rh,rh,rh]})}
-  else fixa(opts.feliz?M.aberta:M.sorriso,centro,bh,rh);
-  moldeFecha();
-}
-/* vista: gira o boneco para phi (0 = de costas) e olha um pouco de cima */
-function defVista(phi,incl){
-  const c=Math.cos(phi),s=Math.sin(phi),ci=Math.cos(incl),si=Math.sin(incl);
-  VISTA=[[c,0,s],[0,1,0],[s,0,-c]].map(([x,y,z])=>[x,y*ci-z*si,y*si+z*ci]);
-}
-const CACHE=new Map();let PIXELS=0;
-const CAIXA={x:-62,y:-30,w:124,h:170}; /* janela do boneco, em unidades: pés em (0,0), y para cima */
-function render3d(id,P,phi,opts,escala){
-  const{gl,cv,u}=G3,F=opts.janela||CAIXA; /* janela menor = close nítido (cutscenes) */
-  let w=Math.ceil(F.w*escala),h=Math.ceil(F.h*escala);
-  const maior=Math.max(w,h);if(maior>G3.cv.width){w=Math.floor(w*G3.cv.width/maior);h=Math.floor(h*G3.cv.width/maior)}
-  defVista(phi,opts.incl??.16);monta(id,P,opts);
-  gl.viewport(0,0,w,h);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,w+4,h+4);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  gl.uniform4f(u.uCam,2/F.w,2/F.h,1/300,F.y+F.h/2);
-  const cor=opts.fantasma?[...corRGB(opts.fantasma.slice(0,7)),1]:[0,0,0,0];gl.uniform4fv(u.uFlat,cor);
-  if(!opts.fantasma)passa(Math.max(opts.janela?.55:.95,2.1/(w/F.w)),true);
-  passa(0,false);
-  return{w,h};
-}
-function boneco(c,id,P,phi,opts={}){
-  if(!G3||G3.perdeu){boneco2D(c,id,P,phi,opts);if(id==='mae')bebeNoColo(c);return}
-  const k=aparencia(id),m=c.getTransform(),ex=k.esc*P.sx,ey=k.esc*P.sy;
-  const escala=Math.hypot(m.a,m.b)*k.esc;
-  if(escala<=0)return;
-  c.save();c.scale(ex,ey);
-  if(opts.cache){ /* reaproveita o desenho: mesma animação, mesmo ângulo, mesmo tamanho */
-    const esc=Math.pow(2,Math.round(Math.log2(escala)*3)/3),chave=[id,opts.cache,((Math.round(phi/.2618)%24)+24)%24,esc.toFixed(2)].join('|');
-    let s=CACHE.get(chave);
-    if(s){CACHE.delete(chave);CACHE.set(chave,s)}
-    else{const{w,h}=render3d(id,P,phi,opts,esc);s=document.createElement('canvas');s.width=w;s.height=h;s.getContext('2d').drawImage(G3.cv,0,G3.cv.height-h,w,h,0,0,w,h);
-      CACHE.set(chave,s);PIXELS+=w*h;
-      while(PIXELS>9e6){const k0=CACHE.keys().next().value,v=CACHE.get(k0);PIXELS-=v.width*v.height;CACHE.delete(k0)}}
-    c.drawImage(s,CAIXA.x,-(CAIXA.y+CAIXA.h),CAIXA.w,CAIXA.h);
-  }else{
-    const{w,h}=render3d(id,P,phi,opts,escala);
-    const F=opts.janela||CAIXA;
-    c.drawImage(G3.cv,0,G3.cv.height-h,w,h,F.x,-(F.y+F.h),F.w,F.h);
-  }
-  c.restore();
-}
-/* ===== corpo de anime: tubos contínuos (sem bolinhas nas juntas), mãos com dedos, tênis,
-   roupas com dobras. Tudo de um quadro vai numa malha só (MOLDE). ===== */
-const MOLDE={pos:[],nor:[],cor:[],out:[],idx:[],buf:null};
-function moldeNovo(){MOLDE.pos.length=MOLDE.nor.length=MOLDE.cor.length=MOLDE.out.length=MOLDE.idx.length=0}
-/* aneis: [ponto, raio lateral, raio frente, onda]; lado = direção do raio lateral */
-function tubo3(aneis,cor,{o=1,lado=[1,0,0],n=14,onda=0}={}){
-  const rgb=corRGB(cor),{mais,menos,x:vx,norm,vet}=v3;
-  const ponta=(a,b)=>[mais(a[0],vx(norm(menos(a[0],b[0])),Math.min(a[1],a[2])*.45)),a[1]*.55,a[2]*.55];
-  const L=[ponta(aneis[0],aneis[1]),...aneis,ponta(aneis[aneis.length-1],aneis[aneis.length-2])];
-  L.unshift([mais(L[0][0],vx(norm(menos(L[0][0],L[1][0])),.01)),.01,.01]);
-  L.push([mais(L[L.length-1][0],vx(norm(menos(L[L.length-1][0],L[L.length-2][0])),.01)),.01,.01]);
-  const base=MOLDE.out.length;let s=lado;
-  L.forEach(([p,rx,rz],i)=>{
-    const t=norm(menos(L[Math.min(L.length-1,i+1)][0],L[Math.max(0,i-1)][0]));
-    let q=menos(s,vx(t,s[0]*t[0]+s[1]*t[1]+s[2]*t[2]));if(Math.hypot(...q)<.2)q=vet(t,[0,0,1]);s=norm(q);
-    const f=vet(s,t);
-    for(let j=0;j<=n;j++){const a=j/n*6.28318,si=Math.sin(a),co=Math.cos(a),w=onda&&i>L.length*.55?1+onda*Math.cos(a*7):1;
-      for(let k=0;k<3;k++){MOLDE.pos.push(p[k]+(s[k]*si*rx+f[k]*co*rz)*w);MOLDE.cor.push(rgb[k])}
-      MOLDE.nor.push(...norm([0,1,2].map(k=>s[k]*si/rx+f[k]*co/rz)));MOLDE.out.push(o)}
-  });
-  for(let i=0;i<L.length-1;i++)for(let j=0;j<n;j++){const a=base+i*(n+1)+j,b=a+n+1;MOLDE.idx.push(a,a+1,b,a+1,b+1,b)}
-}
-const risco=(pts,r,cor)=>tubo3(pts.map(p=>[p,r,r]),cor,{o:0,n:5});
-function moldeFecha(){
-  const gl=G3.gl;
-  if(!MOLDE.buf)MOLDE.buf={pos:gl.createBuffer(),nor:gl.createBuffer(),cor:gl.createBuffer(),out:gl.createBuffer(),idx:gl.createBuffer()};
-  for(const n of ['pos','nor','cor','out']){gl.bindBuffer(gl.ARRAY_BUFFER,MOLDE.buf[n]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(MOLDE[n]),gl.DYNAMIC_DRAW)}
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,MOLDE.buf.idx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(MOLDE.idx),gl.DYNAMIC_DRAW);
-  LISTA.push({m:{...MOLDE.buf,n:MOLDE.idx.length},A:[0,0,0],B:[0,0,0],R:[1,1],b:BASE1,esc:[1,1,1]});
-}
-
-/* ---------- proporções ---------- */
 const FEMININOS=['canal','coque','franja','medio','longo'];
 const porte=id=>id==='bebe'?{perna:1,cabeca:1.14}:id==='menina'||id==='gabriel'?{perna:1.12,cabeca:1}:{perna:1.3,cabeca:.93};
 /* esqueleto com pernas compridas de anime: estica as pernas e sobe o resto junto */
@@ -1871,23 +1366,420 @@ function esqueletoAnime(id,P){
     for(const q of [...E.be,...E.bd,E.quadril,E.peito,E.cabeca])q[1]+=d}
   return E;
 }
-
-/* mão com palma e dedos; d = direção do antebraço, l = lado do corpo */
-function mao3(m,d,pele,l,t=1){
-  const {mais,x:vx,norm,vet}=v3;d=norm(d);
-  let s=vet(d,[0,0,1]);if(Math.hypot(...s)<.25)s=[1,0,0];s=norm(s);if(s[0]*l<0)s=vx(s,-1);
-  const f=norm(vet(s,d)),pt=(a,b,c=0)=>mais(m,mais(vx(d,a*t),mais(vx(s,b*t),vx(f,c*t))));
-  tubo3([[pt(-1.2,0),1.4*t,1.15*t],[pt(.5,0),2*t,1.1*t],[pt(1.9,0),1.9*t,.9*t]],pele,{lado:s,n:10});
-  [-1.35,-.45,.45,1.35].forEach((x,i)=>{const c=[2.1,2.6,2.5,2][i];tubo3([[pt(1.8,x),.56*t,.56*t],[pt(1.8+c*.6,x*1.05,.2),.52*t,.52*t],[pt(1.8+c,x*1.08,.8),.4*t,.4*t]],pele,{lado:s,n:6})});
-  tubo3([[pt(0,-l*0-1.4),.8*t,.8*t],[pt(1.3,-2.5,.5),.65*t,.65*t],[pt(2.3,-2.6,.9),.45*t,.45*t]],pele,{lado:s,n:6}); /* polegar */
+const tom=(h,m)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,Math.round(parseInt(h.slice(i,i+2),16)*m))).toString(16).padStart(2,'0')).join('');
+/* sombra chapada: puxa um pouco para o vinho, como nos episódios */
+const SOMBRAS={};
+function sombraCor(h){
+  if(!SOMBRAS[h]){const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+    SOMBRAS[h]='#'+[v[0]*.82,v[1]*.72,v[2]*.76+4].map(x=>Math.min(255,Math.round(x)).toString(16).padStart(2,'0')).join('')}
+  return SOMBRAS[h];
 }
-/* tênis/sapato: calcanhar, peito do pé, bico e sola */
-function sapato3(f,flip,cor,sola){
-  const {mais}=v3,pe=(x,y,z)=>mais(f,giraX([x,y,z],flip));
-  tubo3([[pe(0,0,-1.6),2,2.1],[pe(0,.1,.8),2.5,2.4],[pe(0,-.5,3.6),2.8,1.8],[pe(0,-.9,5.8),2.3,1.2]],cor,{n:12});
-  tubo3([[pe(0,-2,-2),2.4,.8],[pe(0,-2,1.5),2.9,.85],[pe(0,-2,6),2.5,.8]],sola,{n:10});
-  risco([pe(-1.7,1.6,1.4),pe(0,2.2,1.8),pe(1.7,1.6,1.4)],.28,tom(cor,.6));
-  risco([pe(-1.6,.9,3),pe(0,1.5,3.3),pe(1.6,.9,3)],.28,tom(cor,.6));
+
+/* ---------- peças básicas ---------- */
+/* membro: pontos com raios -> um contorno só (bolas + trapézios no mesmo sentido) */
+function membro(pts){
+  const p=new Path2D();
+  pts.forEach(([x,y,r],i)=>{
+    const b=new Path2D();b.arc(x,y,r,0,6.2832);p.addPath(b);
+    if(!i)return;
+    const [ax,ay,ar]=pts[i-1],dx=x-ax,dy=y-ay,n=Math.hypot(dx,dy);if(n<.05)return;
+    const ux=-dy/n,uy=dx/n,t=new Path2D();
+    t.moveTo(ax+ux*ar,ay+uy*ar);t.lineTo(ax-ux*ar,ay-uy*ar);t.lineTo(x-ux*r,y-uy*r);t.lineTo(x+ux*r,y+uy*r);t.closePath();p.addPath(t);
+  });
+  return p;
+}
+function poli2(pts){const p=new Path2D();pts.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));p.closePath();return p}
+/* curva suave fechada passando perto dos pontos */
+function macio(pts){
+  const p=new Path2D(),n=pts.length,m=i=>[(pts[i][0]+pts[(i+1)%n][0])/2,(pts[i][1]+pts[(i+1)%n][1])/2];
+  p.moveTo(...m(n-1));for(let i=0;i<n;i++)p.quadraticCurveTo(pts[i][0],pts[i][1],...m(i));p.closePath();return p;
+}
+const circ=(x,y,r)=>{const p=new Path2D();p.arc(x,y,r,0,6.2832);return p};
+const oval2=(x,y,rx,ry,g=0)=>{const p=new Path2D();p.ellipse(x,y,Math.max(.05,rx),Math.max(.05,ry),g,0,6.2832);return p};
+
+/* a "caneta" de um desenho: contorno, preenchimento chapado e uma faixa de sombra de um lado */
+function caneta(c,fantasma){
+  const K={f:fantasma,
+    massa(path,cor,{traco=1,sombra=1,dx=-1.7,dy=-1.1}={}){
+      if(fantasma){c.fillStyle=fantasma;c.fill(path);return}
+      if(traco){c.strokeStyle=TRACO;c.lineWidth=1.9*traco;c.lineJoin='round';c.stroke(path)}
+      if(!sombra){c.fillStyle=cor;c.fill(path);return}
+      c.save();c.clip(path);c.fillStyle=sombraCor(cor);c.fill(path);c.translate(dx,dy);c.fillStyle=cor;c.fill(path);c.restore();
+    },
+    cheio(path,cor){c.fillStyle=fantasma||cor;c.fill(path)},
+    risco(pts,cor=TRACO,larg=.6){
+      if(fantasma)return;c.strokeStyle=cor;c.lineWidth=larg;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(...pts[0]);
+      if(pts.length===3)c.quadraticCurveTo(...pts[1],...pts[2]);else for(let i=1;i<pts.length;i++)c.lineTo(...pts[i]);c.stroke();
+    }
+  };
+  return K;
+}
+
+/* ---------- vista ---------- */
+function vista(phi){
+  const co=Math.cos(phi),se=Math.sin(phi);
+  /* x na tela, y para baixo, d = fundo (menor que 0 = virado para nós) */
+  return{co,se,v:q=>[q[0]*co+q[2]*se,-q[1],-q[0]*se+q[2]*co]};
+}
+
+/* ---------- cabeça ---------- */
+/* desenha a cabeça com centro em (0,0) e raio 1 = R; ang = giro em relação à vista */
+function cabecaAnime(c,K,k,phi,R,o={}){
+  const co=Math.cos(phi),se=Math.sin(phi),lado=se>=0?1:-1;
+  const de=-co; /* 1 = de frente, -1 = de costas */
+  const pr=(x,y,z)=>[(x*co+z*se)*R,-y*R,-x*se+z*co]; /* ponto da cabeça -> [tela x, tela y, fundo] */
+  const cab=k.cabelo,brilho=k.brilho||tom(cab,1.6),pele=k.pele,estilo=k.estilo;
+  const L=R*.085; /* espessura do traço fino */
+  /* uma mecha: nasce larga na raiz, faz a curva e termina em ponta */
+  const mecha=(a,m,b,larg,cor=cab,risca=0)=>{
+    const A=pr(...a),M=pr(...m),B=pr(...b),dx=B[0]-A[0],dy=B[1]-A[1],n=Math.hypot(dx,dy)||1,ux=-dy/n*larg*R,uy=dx/n*larg*R,p=new Path2D();
+    p.moveTo(A[0]+ux,A[1]+uy);p.quadraticCurveTo(M[0]+ux*.85,M[1]+uy*.85,B[0],B[1]);p.quadraticCurveTo(M[0]-ux*.85,M[1]-uy*.85,A[0]-ux,A[1]-uy);
+    { /* raiz arredondada */
+      const tx=M[0]-A[0],ty=M[1]-A[1],tn=Math.hypot(tx,ty)||1,w=larg*R*1.5;p.quadraticCurveTo(A[0]-tx/tn*w,A[1]-ty/tn*w,A[0]+ux,A[1]+uy);p.closePath()}
+    K.massa(p,cor,{traco:.75,dx:-R*.09,dy:-R*.05});
+    if(risca&&!K.f)K.risco([[A[0]+ux*.2,A[1]+uy*.2],[M[0]+ux*.15,M[1]+uy*.15],[(M[0]+B[0])/2,(M[1]+B[1])/2]],brilho,L*.7);
+  };
+  /* mechas: só as que estão na frente (ou atrás) da cabeça */
+  const grupo=(lista,frente)=>{for(const g of lista){const d=pr(...g[1])[2];if((d<.15)===frente)mecha(...g)}};
+  const tras=[],cima=[];
+  const dois=f=>{f(1);f(-1)};
+  if(estilo==='longo'||estilo==='medio'){
+    const fim=estilo==='longo'?-2.7:-1.45;
+    dois(l=>{tras.push([[l*.5,.3,-.6],[l*1.25,-.6,-.5],[l*(estilo==='longo'?.95:1.18),fim,-.4],.42,cab,1])
+      tras.push([[l*.2,.1,-.85],[l*.55,-1.1,-1.0],[l*.3,fim-.25,-.75],.45])
+      cima.push([[l*.02,1.08,.42],[l*1.16,.72,.62],[l*1.0,-.5,.5],.26,cab,1])
+      cima.push([[l*.6,.72,.38],[l*1.3,-.2,.1],[l*(estilo==='longo'?1.0:1.22),fim*.8,.1],.24])});
+    tras.push([[0,.4,-.8],[0,-.8,-1.15],[0,fim-.1,-.9],.62]);
+    if(estilo==='medio'){cima.push([[-.5,1.0,.52],[.25,.9,1.1],[.95,.18,.55],.3,cab,1],[[-.45,1.0,.5],[-.6,.72,.95],[-1.0,.15,.55],.2])}
+  }else if(estilo==='canal'){
+    dois(l=>{tras.push([[l*.4,.5,-.6],[l*1.35,-.3,-.45],[l*.75,-1.05,-.45],.45])
+      cima.push([[l*.04,1.1,.45],[l*1.3,.75,.6],[l*1.12,-.15,.4],.3,cab,1])
+      cima.push([[l*.75,.55,.25],[l*1.45,-.35,.1],[l*.78,-.92,.3],.26,cab,1])});
+    tras.push([[0,.4,-.8],[0,-.4,-1.2],[0,-1.05,-.75],.66]);
+    cima.push([[0,1.12,.4],[-.3,.98,1.02],[-.8,.45,.66],.24,cab,1]);
+  }else if(estilo==='coque'){
+    dois(l=>{cima.push([[l*.02,1.02,.55],[l*1.05,.8,.72],[l*.96,.05,.45],.24,cab,1])
+      cima.push([[l*.86,.3,.5],[l*1.22,-.4,.42],[l*.92,-.98,.35],.09])
+      tras.push([[l*.35,.55,-.7],[l*1.0,0,-.7],[l*.3,-.62,-.82],.4])});
+  }else if(estilo==='franja'){
+    dois(l=>{tras.push([[l*.4,.5,-.55],[l*1.35,-.2,-.35],[l*.88,-.95,-.25],.46])
+      cima.push([[l*.72,.72,.3],[l*1.34,-.1,.2],[l*.86,-.86,.35],.34,cab,1])});
+    tras.push([[0,.4,-.8],[0,-.3,-1.2],[0,-.95,-.78],.7]);
+    for(const [x,b] of [[-.66,.3],[-.36,.44],[-.05,.4],[.27,.44],[.6,.32]])cima.push([[x*.6,1.04,.55],[x*1.05,.82,.98],[x*1.06+.04,b,.93-Math.abs(x)*.22],.2,cab,x<0?1:0]);
+  }else if(estilo==='curto'){
+    for(const [a,m,b,w,r] of [[[-.6,.9,.3],[-.35,1.3,.8],[.2,.82,.98],.26,1],[[-.2,1.05,.35],[.3,1.32,.75],[.82,.66,.74],.25,1],[[.4,.98,.2],[.85,1.08,.45],[1.05,.45,.45],.2,0],[[-.5,.95,.1],[-.95,.95,.45],[-.98,.38,.55],.2,0],[[-.1,1.0,-.2],[.1,1.42,.05],[.62,1.12,.3],.22,0]])cima.push([a,m,b,w,cab,r]);
+    dois(l=>cima.push([[l*.9,.5,.3],[l*1.06,.15,.35],[l*.93,-.14,.35],.12]));
+    tras.push([[0,.5,-.8],[0,.05,-1.12],[0,-.45,-.75],.55]);
+  }else if(estilo==='paraTras'){
+    for(const x of [-.56,-.19,.19,.56])cima.push([[x*.85,.66,.78],[x*1.15,1.5,.55],[x*1.25,.78,-.7],.24,cab,1]);
+    dois(l=>{cima.push([[l*.88,.62,.3],[l*1.2,.5,-.35],[l*.96,-.2,-.6],.24,cab,1]);cima.push([[l*.94,.3,.3],[l*1.02,0,.3],[l*.93,-.3,.34],.09])});
+    tras.push([[0,.6,-.75],[0,.1,-1.18],[0,-.5,-.75],.6]);
+  }else if(estilo==='bebe'){
+    for(const [x,y] of [[-.3,.62],[0,.56],[.3,.68]])cima.push([[x*.4,1.02,.45],[x*.5,.95,.95],[x+.1,y,.9],.11]);
+  }
+  /* 1) o que fica atrás da cabeça */
+  if(estilo==='coque'&&de>.1){const a=pr(0,1.22,-.3);K.massa(circ(a[0],a[1],R*.5),cab,{dx:-R*.1,dy:-R*.07})}
+  grupo(tras,false);grupo(cima,false);
+  if(estilo==='bebe'&&!K.f)dois(l=>{const a=pr(l*.82,1.05,-.15);if(a[2]>-.1)maria(l)});
+  function maria(l){ /* maria-chiquinha com lacinho */
+    const a=pr(l*.74,.9,-.05);
+    for(const [x,y,w] of [[1.38,1.5,.17],[1.6,1.14,.15],[1.05,1.62,.14]])mecha([l*.76,.92,-.05],[l*(x*.8+.15),y*.95,-.05],[l*x,y,-.05],w);
+    for(const d of [-1,1])K.massa(oval2(a[0]+d*R*.15,a[1]-d*R*.03,R*.17,R*.11,d*.5),'#f2809c',{traco:.6,sombra:0});
+    K.massa(circ(a[0],a[1],R*.08),'#e8607c',{traco:.5,sombra:0});
+  }
+  /* orelhas */
+  const orelha=(l,frente)=>{const a=pr(l*.98,-.14,-.02);if((a[2]<-.2)!==frente)return;
+    K.massa(oval2(a[0],a[1],R*(.1+.08*Math.abs(se)),R*.2),pele,{traco:.8,sombra:0});
+    K.risco([[a[0],a[1]-R*.09],[a[0]+l*co*R*.07,a[1]],[a[0],a[1]+R*.09]],sombraCor(pele),L*.6)};
+  orelha(1,false);orelha(-1,false);
+  /* 2) crânio, cor do cabelo */
+  const cranio=estilo==='bebe'?1.02:estilo==='paraTras'?1.07:1.11;
+  const queixo=pr(0,-.5,.34);
+  const face=new Path2D();face.arc(0,0,R,0,6.2832);
+  {const q=new Path2D(),cx=queixo[0]*Math.max(.35,Math.abs(se));
+    q.moveTo(R*.93+Math.min(0,se)*R*.2,R*.3);q.quadraticCurveTo(cx+R*.72,R*.98,cx+se*R*.16,R*1.13);q.quadraticCurveTo(cx-R*.72,R*.98,-R*.93+Math.max(0,se)*R*.2,R*.3);q.closePath();face.addPath(q)}
+  const calva=K.f?K.f:null;
+  if(de>-.35){
+    /* de frente ou de lado: a pele, depois o cabelo por cima até a linha da testa */
+    K.massa(face,pele,{traco:1,dx:-R*.13,dy:-R*.05});
+  }else{ /* de costas: nuca */
+    K.massa(face,pele,{traco:1,sombra:0});
+  }
+  /* 3) casquete: cobre o alto e a parte de trás, deixando o rosto de fora */
+  if(!calva){
+    const testa=estilo==='paraTras'?.66:estilo==='bebe'?.64:estilo==='franja'?.5:.56,nuca=estilo==='curto'||estilo==='cachos'?-.55:estilo==='bebe'?-.35:-.82;
+    c.save();
+    /* o cabelo termina na nuca numa curva, não em linha reta */
+    const ateNuca=()=>{const y=R*(-nuca)-R*.16,p=new Path2D();p.moveTo(-R*3,-R*3);p.lineTo(R*3,-R*3);p.lineTo(R*3,y);p.lineTo(R,y);p.quadraticCurveTo(0,y+R*.62,-R,y);p.lineTo(-R*3,y);p.closePath();return p};
+    const tudo=new Path2D();tudo.arc(0,0,R*cranio,0,6.2832);
+    if(de>-.35){
+      /* abre o rosto: linha do cabelo + tudo abaixo dela do lado da frente */
+      const H=[[-.98,-.3,.1],[-.9,.22,.45],[-.62,testa-.08,.75],[-.2,testa,.95],[.2,testa,.95],[.62,testa-.08,.75],[.9,.22,.45],[.98,-.3,.1]].map(([x,y,z])=>{
+        let [sx,sy,d]=pr(x,y,z);
+        if(d>0){const b=Math.sqrt(Math.max(0,R*R-sy*sy));sx=lado*Math.max(sx*lado,b*1.2)}
+        return[sx,sy]});
+      H.sort((a,b)=>a[0]-b[0]);
+      const u=H.length-1,furo=new Path2D();furo.moveTo(H[0][0]-Math.max(0,se)*R*.42,R*2);for(const p of H)furo.lineTo(p[0],p[1]);furo.lineTo(H[u][0]+Math.max(0,-se)*R*.42,R*2);furo.closePath();
+      const fora=new Path2D();fora.rect(-R*3,-R*3,R*6,R*6);fora.addPath(furo);c.clip(fora,'evenodd');
+      c.clip(ateNuca());
+      K.massa(tudo,cab,{dx:-R*.14,dy:-R*.08});
+    }else{
+      c.clip(ateNuca());
+      K.massa(tudo,cab,{dx:-R*.14,dy:-R*.08});
+    }
+    c.restore();
+  }else K.cheio(circ(0,0,R*cranio),calva);
+  /* 4) rosto */
+  if(!K.f&&de>-.35){
+    c.save();
+    const olhoE=k.olho||1,fx=(o.boca||0);
+    const feature=(x,y,z,f)=>{const a=pr(x,y,z),n=-a[2]/Math.hypot(x,y,z);if(n<.18)return;f(a[0],a[1],Math.min(1,.25+n*.85))};
+    /* olhos grandes */
+    for(const l of [-1,1])feature(l*.42,-.1,.9,(x,y,w)=>{
+      const rx=R*.235*Math.min(1.12,olhoE+.08)*w,ry=R*.3*olhoE,fora=l*co<0?1:-1; /* canto de fora do olho na tela */
+      const s=Math.sign(x||l);
+      if(o.feliz||o.pisca){K.risco([[x-rx,y+(o.feliz?ry*.2:0)],[x,y+(o.feliz?-ry*.75:ry*.55)],[x+rx,y+(o.feliz?ry*.2:0)]],TRACO,L*1.5);return}
+      const branco=oval2(x,y,rx,ry);K.cheio(branco,'#ffffff');
+      c.save();c.clip(branco);
+      const ix=x+se*rx*.3,iy=y+ry*.1;
+      K.cheio(oval2(ix,iy,rx*.82,ry*.86),k.iris);
+      K.cheio(oval2(ix,iy-ry*.4,rx*.82,ry*.5),tom(k.iris,.55));
+      K.cheio(oval2(ix,iy,rx*.42,ry*.46),'#1c0d08');
+      K.cheio(oval2(ix,iy+ry*.55,rx*.5,ry*.22),tom(k.iris,1.55));
+      K.cheio(oval2(ix-rx*.34,iy-ry*.36,rx*.3,ry*.24),'#ffffff');
+      K.cheio(circ(ix+rx*.36,iy+ry*.3,Math.min(rx,ry)*.14),'#ffffff');
+      c.restore();
+      /* cílio de cima grosso, canto de fora puxado */
+      K.risco([[x-rx*1.08,y-ry*.55],[x,y-ry*1.32],[x+rx*1.08,y-ry*.55]],TRACO,L*(k.cilios?1.7:1.35));
+      if(k.cilios)K.risco([[x+s*rx*.95,y-ry*.65],[x+s*rx*1.4,y-ry*.78]],TRACO,L);
+      K.risco([[x-rx*.55,y+ry*.98],[x,y+ry*1.14],[x+rx*.55,y+ry*.98]],sombraCor(pele),L*.6);
+    });
+    /* sobrancelhas */
+    for(const l of [-1,1])feature(l*.43,(k.olho<1?.24:.34),.9,(x,y,w)=>{const sube=o.feliz?R*.05:0;
+      K.risco([[x-R*.19*w,y-sube+(l<0?R*.04:0)],[x,y-R*.07-sube],[x+R*.19*w,y-sube+(l>0?R*.04:0)]],k.corSobr||tom(cab,.75),L*(k.sobr||1))});
+    /* bochechas, nariz e boca */
+    if(!k.semBlush)for(const l of [-1,1])feature(l*.6,-.44,.7,(x,y,w)=>K.cheio(oval2(x,y,R*.16*w,R*.08),'#f47c7458'));
+    feature(0,-.4,1.02,(x,y)=>K.risco([[x+se*R*.02,y-R*.05],[x+R*.045+se*R*.1,y+R*.02],[x-R*.02,y+R*.04]],sombraCor(sombraCor(pele)),L*.75));
+    feature(0,-.68,.86,(x,y,w)=>{
+      const b=fx>.12?Math.min(1,fx):o.feliz?.85:0;
+      if(b){const p=new Path2D();p.moveTo(x-R*.2*w,y-R*.04);p.quadraticCurveTo(x,y-R*.005,x+R*.2*w,y-R*.04);p.quadraticCurveTo(x+R*.14*w,y+R*.26*b,x,y+R*.27*b);p.quadraticCurveTo(x-R*.14*w,y+R*.26*b,x-R*.2*w,y-R*.04);
+        K.cheio(p,'#7a1f24');c.save();c.clip(p);K.cheio(oval2(x,y+R*.25*b,R*.13*w,R*.1*b),'#ee7a80');K.cheio(oval2(x,y-R*.04,R*.17*w,R*.04),'#ffffff');c.restore();c.strokeStyle=TRACO;c.lineWidth=L*.8;c.stroke(p)}
+      else K.risco([[x-R*.15*w,y-R*.03],[x,y+R*.08],[x+R*.15*w,y-R*.03]],'#7a2a20',L);
+    });
+    if(k.rugas)for(const l of [-1,1])feature(l*.52,-.58,.72,(x,y,w)=>K.risco([[x-l*R*.02,y-R*.07],[x+l*R*.05*w,y+R*.02],[x,y+R*.1]],sombraCor(pele),L*.6));
+    if(k.bigode)feature(0,-.55,1.0,(x,y,w)=>{const g=R*(k.bg||1),p=new Path2D();
+      p.moveTo(x,y-g*.02);p.quadraticCurveTo(x-g*.2*w,y-g*.11,x-g*.38*w,y+g*.07);p.quadraticCurveTo(x-g*.18*w,y+g*.12,x,y+g*.05);
+      p.quadraticCurveTo(x+g*.18*w,y+g*.12,x+g*.38*w,y+g*.07);p.quadraticCurveTo(x+g*.2*w,y-g*.11,x,y-g*.02);p.closePath();K.massa(p,k.bigode,{traco:.55,sombra:0})});
+    if(k.oculos){const olhos=[];
+      for(const l of [-1,1])feature(l*.43,-.12,.94,(x,y,w)=>{olhos.push([x,y,w,l]);const p=oval2(x,y,R*.34*w,R*.34);c.fillStyle='#ffffff26';c.fill(p);c.strokeStyle=k.oculos;c.lineWidth=L*.8;c.stroke(p)
+        K.risco([[x-R*.2*w,y-R*.12],[x-R*.06*w,y-R*.24]],'#ffffffc0',L*.7)});
+      if(olhos.length===2){const [a,b]=olhos;K.risco([[a[0]+(b[0]>a[0]?1:-1)*R*.34*a[2],a[1]-R*.05],[(a[0]+b[0])/2,a[1]-R*.12],[b[0]+(a[0]>b[0]?1:-1)*R*.34*b[2],b[1]-R*.05]],k.oculos,L*.8)}
+      for(const [x,y,w,l] of olhos){const h=pr(l*1.0,-.08,0);if(h[2]<.3)K.risco([[x+Math.sign(h[0]-x)*R*.34*w,y],[h[0],h[1]]],k.oculos,L*.7)}}
+    c.restore();
+  }
+  /* 5) orelhas e brincos na frente */
+  orelha(1,true);orelha(-1,true);
+  if(k.brinco&&!K.f)for(const l of [-1,1]){const a=pr(l*1.02,-.38,.02);if(a[2]<.2)K.massa(circ(a[0],a[1],R*.07),'#f4d24a',{traco:.5,sombra:0})}
+  /* 6) cabelo na frente */
+  if(estilo==='cachos'){ /* cachos: bolas com redemoinho, do alto até a nuca */
+    const N=62,lista=[];
+    for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.39996,x=Math.cos(a)*r,z=Math.sin(a)*r;
+      if((z>.2&&y<.58)||y<(z<-.3?-.3:.08))continue;const p=pr(x*1.06,y*1.06+.03,z*1.06);if(p[2]<.42)lista.push([p,i])}
+    lista.sort((a,b)=>b[0][2]-a[0][2]);
+    for(const [p,i] of lista){const r=R*(.25+(i%3)*.025);K.massa(circ(p[0],p[1],r),cab,{traco:.65,dx:-R*.09,dy:-R*.07});
+      if(i%3===0&&!K.f){c.strokeStyle=brilho;c.lineWidth=L*.7;c.lineCap='round';c.beginPath();c.arc(p[0],p[1],r*.5,3.5+i%5*.2,5.2+i%5*.2);c.stroke()}}
+    for(const [a,m,b,w] of [[[-.45,.95,.6],[-.75,.82,.9],[-.62,.4,.86],.2],[[-.1,1.05,.6],[.2,.95,1.05],[-.02,.48,.99],.22],[[.3,1.0,.6],[.68,.9,.85],[.5,.46,.9],.2],[[-.05,1.1,.1],[0,1.6,.2],[.4,1.38,.3],.14]])
+      if(pr(...m)[2]<.3)mecha(a,m,b,w);
+  }else{
+    grupo(cima,true);
+    if(estilo==='coque'&&de<=.1){K.massa(circ(...pr(0,1.2,-.35).slice(0,2),R*.5),cab,{dx:-R*.1,dy:-R*.07});const b=pr(.12,1.52,-.3);K.massa(circ(b[0],b[1],R*.27),cab,{dx:-R*.07,dy:-R*.05});const e=pr(0,.98,-.45);K.massa(oval2(e[0],e[1],R*.34,R*.09),'#c9567a',{traco:.6,sombra:0})}
+  }
+  grupo(tras,true);
+  if(estilo==='bebe')dois(l=>{if(pr(l*.82,1.05,-.15)[2]<=-.1||K.f)maria(l)});
+  if(!K.f){ /* brilho em arco no cabelo */
+    if(estilo!=='cachos'&&estilo!=='bebe'){c.strokeStyle=brilho;c.lineWidth=R*.09;c.lineCap='round';for(const [a,b] of [[3.85,4.15],[4.3,4.85],[5.0,5.4]]){c.beginPath();c.arc(0,R*.12,R*.92,a,b);c.stroke()}}
+    if(estilo==='franja'){const a=pr(.82,.5,.62);if(a[2]<0){const p=new Path2D();for(let i=0;i<10;i++){const g=i*.6283-1.5708,r=R*(i%2?.11:.26);p[i?'lineTo':'moveTo'](a[0]+Math.cos(g)*r,a[1]+Math.sin(g)*r)}p.closePath();K.massa(p,'#ffd23a',{traco:.6,sombra:0})}}
+  }
+}
+
+/* ---------- corpo ---------- */
+function corpoAnime(c,id,P,phi,opts){
+  const colo=id==='mae'; /* a Lu carrega a bebê: braços em volta dela em qualquer animação */
+  if(colo)P={...P,flip:0};
+  const k=aparencia(id),E=esqueletoAnime(id,P),K=caneta(c,opts.fantasma),{co,se,v}=vista(phi);
+  const bb=id==='bebe',saia=bb?k.saia:k.saia,calca=bb?k.saia||k.calca:k.calca,pele=k.pele,fem=FEMININOS.includes(k.estilo);
+  const crianca=porte(id).perna<1.2,g=bb?1.3:crianca?.95:1,de=-co;
+  if(colo){ /* um braço apoia as costas da bebê, o outro faz de assento */
+    const C=(x,y,z)=>[E.peito[0]+x,E.peito[1]+y,E.peito[2]+z];
+    E.be=[E.be[0],C(-13,-13,3),C(-9,-10,10)];E.bd=[E.bd[0],C(12,-15,4),C(0,-18,11)];
+  }
+  const Q=v(E.quadril),Pe=v(E.peito),itens=[];
+  /* eixo do tronco na tela */
+  let ux=Pe[0]-Q[0],uy=Pe[1]-Q[1];const alt=Math.hypot(ux,uy)||1;ux/=alt;uy/=alt;
+  const nx=-uy,ny=ux;
+  const T=(x,h)=>[Q[0]+ux*h+nx*x,Q[1]+uy*h+ny*x]; /* x = para o lado na tela, h = altura no tronco */
+  const meia=(f,p)=>Math.hypot(f*co,p*se); /* largura vista: de frente f, de lado p */
+  const forte=fem?0:crianca?.3:1;
+  const cin=meia(5.2+forte*1.1,4),pei=meia(7.3+forte*1.2,5),omb=meia(7.9+forte*1.6,4.6),qua=meia(7.2,5);
+  const frente=(x,h,z=4.8)=>T(x*co+z*se,h); /* ponto desenhado na frente do tronco */
+  const tras=(x,h,z=4.8)=>T(x*co-z*se,h);
+  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+  /* ---- pernas ---- */
+  const perna=([q,j,p])=>{
+    const a=v(q),b=v(j),f=v(p);a[0]*=.82;b[0]=b[0]*.82+ (a[0]-a[0]*.82)*0;f[0]*=.84;
+    const nua=saia&&!k.calcaLonga&&!bb;
+    const dir=v([0,0,1]),px=dir[0]; /* para onde aponta o bico do pé */
+    if(nua){
+      K.massa(membro([[a[0],a[1],3*g],[b[0],b[1],1.9*g],[...mix(b,f,.3).slice(0,2),2.1*g],[f[0],f[1]-1,1.25*g]]),pele);
+      if(k.meia)K.massa(membro([[...mix(b,f,.6).slice(0,2),1.9],[f[0],f[1]-.8,1.6]]),k.meia,{traco:.7});
+    }else{
+      K.massa(membro([[a[0],a[1],4*g],[...mix(a,b,.5).slice(0,2),3.4*g],[b[0],b[1],2.8*g],[...mix(b,f,.45).slice(0,2),2.8*g],[...mix(b,f,.9).slice(0,2),2.4*g]]),calca);
+      const bar=mix(b,f,.9);K.massa(membro([[bar[0]-.3,bar[1],2.75*g],[bar[0]+.3,bar[1]+.5,2.75*g]]),tom(calca,1.14),{traco:.6,sombra:0});
+      K.risco([[b[0]-2*g,b[1]+.4],[b[0],b[1]+1.2],[b[0]+1.8*g,b[1]]],sombraCor(calca),.5);
+      if(k.bolsos){const m=mix(a,b,.62);K.risco([[m[0]-1.9,m[1]-1.6],[m[0]-1.7,m[1]+1.8],[m[0]+1.7,m[1]+1.8],[m[0]+1.9,m[1]-1.6]],sombraCor(calca),.55)}
+    }
+    /* pé: calcanhar até o bico */
+    const bico=[f[0]+px*5.2,f[1]+1.6],s=g*(bb?.85:1);
+    if(bb){K.massa(membro([[f[0],f[1],1.9],[bico[0],bico[1]-.6,2]]),'#ffffff');return}
+    const sandalia=k.sapato&&k.sapato!=='#f4f4f4'&&k.sapato!=='#2f3a52'&&nua;
+    K.massa(membro([[f[0]-px*.8,f[1]+.2,2.35*s],[bico[0],bico[1],2.15*s]]),sandalia?pele:k.sapato||'#f4f4f4');
+    const sola=k.sola||(k.sapato?'#4a2c1c':'#d9485f');
+    K.massa(membro([[f[0]-px*1.4-.6,f[1]+2.3,.95],[bico[0]+.4,bico[1]+1.4,.95]]),sandalia?k.sapato:sola,{traco:.7,sombra:0});
+    if(sandalia){K.risco([[f[0]-2.2,f[1]-.6],[f[0],f[1]+.2],[f[0]+2.2,f[1]-.6]],k.sapato,1.2);K.risco([[bico[0]-2,bico[1]-1],[bico[0]+1.6,bico[1]-.6]],k.sapato,1.1)}
+    else if(de>-.3)for(const h of [-.4,.7])K.risco([[f[0]+px*2-1.5,f[1]+h-.3],[f[0]+px*2+1.5,f[1]+h]],tom(k.sapato||'#f4f4f4',.6),.45);
+    if(opts.patins){K.massa(membro([[f[0]-px*2,f[1]+3.8,1.2],[bico[0]+px,bico[1]+2.8,1.2]]),'#d9485f');for(const t of [0,1]){const x=f[0]+(bico[0]-f[0])*t*1.1-px;K.massa(circ(x+(t?1:-1),f[1]+6.2,1.9),'#33333a',{sombra:0})}}
+  };
+  const pn=[E.pe,E.pd].map(j=>({d:(v(j[1])[2]+v(j[2])[2])/2,j})).sort((a,b)=>b.d-a.d);
+  /* ---- tronco ---- */
+  const tronco=()=>{
+    /* quadril (calça ou saia por cima das pernas) */
+    if(!saia||bb)K.massa(macio([T(-qua,-2.6),T(-qua,4),T(-cin,7),T(cin,7),T(qua,4),T(qua,-2.6),T(0,-4.2)]),calca);
+    const blusa=macio([T(-cin-1.2,3.4),T(-cin-1,3.2),T(-cin,8),T(-pei,alt-7),T(-omb,alt-2.6),T(-omb*.7,alt+.4),T(-2.4,alt+1.6),T(2.4,alt+1.6),T(omb*.7,alt+.4),T(omb,alt-2.6),T(pei,alt-7),T(cin,8),T(cin+1,3.2),T(cin+1.2,3.4),T(0,2.2)]);
+    /* pescoço */
+    const topo=v(E.cabeca);
+    K.massa(membro([[...T(se*.6,alt-1),2.3],[topo[0],topo[1]+3,2.1]]),sombraCor(pele),{sombra:0,traco:.8});
+    K.massa(blusa,k.camisa,{dx:-2.4,dy:-1});
+    if(!K.f){
+      K.risco([T(-cin,4.6),T(0,3.6),T(cin,4.6)],sombraCor(k.camisa),.6);
+      for(const l of [-1,1])K.risco([T(l*cin*.9,11),T(l*cin*.55,9.6),T(l*cin*.2,10)],sombraCor(k.camisa),.55);
+    }
+    if(!saia&&!bb&&!k.avental)K.massa(poli2([T(-cin-.9,4.2),T(cin+.9,4.2),T(cin+.9,2.6),T(-cin-.9,2.6)]),'#5a3522',{traco:.6,sombra:0});
+    if(saia&&!bb){ /* saia com pregas, acompanha as pernas */
+      const jo=E.pe.concat(E.pd).length?[v(E.pe[1]),v(E.pd[1])]:null,fim=k.saiaLonga?1.45:.9;
+      const base=jo.map(j=>mix(v(E.quadril),j,fim)),r=k.saiaLonga?7.5:8.5;
+      const x0=Math.min(base[0][0],base[1][0])-r*meia(1,.75),x1=Math.max(base[0][0],base[1][0])+r*meia(1,.75),y=(base[0][1]+base[1][1])/2;
+      const p=new Path2D(),a=T(-cin-.4,6),b=T(cin+.4,6);p.moveTo(...a);p.lineTo(...b);p.quadraticCurveTo(b[0]+2.5,b[1]+6,x1,y);
+      const n=4;for(let i=0;i<n;i++){const u=x1+(x0-x1)*(i+1)/n,m=x1+(x0-x1)*(i+.5)/n;p.quadraticCurveTo(m,y+2.4,u,y)}
+      p.quadraticCurveTo(a[0]-2.5,a[1]+6,...a);p.closePath();K.massa(p,saia,{dx:-2.6,dy:-1});
+      for(let i=1;i<n;i++){const u=x1+(x0-x1)*i/n;K.risco([T((i/n-.5)*-cin*1.4,4),[u,y-.6]],sombraCor(saia),.7)}
+      K.massa(poli2([T(-cin-.6,6.6),T(cin+.6,6.6),T(cin+.8,4.8),T(-cin-.8,4.8)]),tom(saia,.82),{traco:.6,sombra:0});
+    }
+    if(bb){const m=Math.max(.5,Math.abs(co)),x=de>-.3?se*2.6:-se*2.6;K.massa(poli2([T(-cin,3),T(-cin*.6*m+x,4),T(-cin*.55*m+x,alt*.62),T(cin*.55*m+x,alt*.62),T(cin*.6*m+x,4),T(cin,3),T(0,1)]),calca,{traco:.7})}
+    if(k.avental){const a=k.avental,jy=Math.min(v(E.pe[1])[1],v(E.pd[1])[1]),baixo=Q[1]+(jy-Q[1])*.92;
+      if(de>-.3){const w=6.8*Math.max(.35,Math.abs(co)),dx=se*4.2,m=Math.max(.35,Math.abs(co));
+        const p=poli2([frente(-3.4,alt-4,4.4),frente(3.4,alt-4,4.4),frente(4.6,alt*.45,4.6),T(w+dx+.6,4),[Q[0]+w*1.12+dx,baixo],[Q[0]-w*1.12+dx,baixo],T(-w+dx-.6,4),frente(-4.6,alt*.45,4.6)]);
+        K.massa(p,a,{dx:-2,dy:-1});
+        for(const l of [-1,1])K.risco([frente(l*3,alt-4,4.4),frente(l*2.6,alt+1,2.6)],a,1.3);
+        K.risco([T(-w+dx,4.2),T(w+dx,4.2)],sombraCor(a),1.3);
+        K.risco([T(-3*m+dx,1),T(-3*m+dx,-3),T(3*m+dx,-3)],sombraCor(a),.6);
+      }else{K.massa(poli2([T(-qua-.3,5.6),T(qua+.3,5.6),T(qua+.3,3.6),T(-qua-.3,3.6)]),a,{traco:.6});
+        for(const l of [-1,1]){K.massa(oval2(...tras(l*2.3,4.4,5.2),2.4,1.4,l*.4),a,{traco:.6});K.massa(membro([[...tras(l*.6,4,5.4),.8],[...tras(l*2.2,-4,5.8),1]]),a,{traco:.6})}
+        K.massa(circ(...tras(0,4.6,5.4),1.1),a,{traco:.6,sombra:0});
+        for(const l of [-1,1])K.risco([tras(l*3,4.8,4.6),tras(-l*3,alt-1,3.6)],a,1.2)}
+    }
+    if(k.capuz){if(de>-.3){K.massa(macio([frente(-5.4,alt+2,1),frente(0,alt-2.6,5.4),frente(5.4,alt+2,1),frente(0,alt+1.6,3)]),tom(k.camisa,.86),{traco:.8,sombra:0});
+          for(const l of [-1,1]){K.risco([frente(l*2,alt-2,5),frente(l*2.3,alt-7,5.6)],'#f2f2f2',.8);K.cheio(circ(...frente(l*2.3,alt-7.8,5.6),.8),'#f2f2f2')}}
+      else K.massa(macio([tras(-6.6,alt+1.6,3),tras(-4.6,alt-6,5.4),tras(0,alt-8.4,6),tras(4.6,alt-6,5.4),tras(6.6,alt+1.6,3),tras(0,alt+2.6,3.6)]),tom(k.camisa,1.08))}
+    if(k.gola||(!k.capuz&&!bb))if(de>-.3)for(const l of [-1,1])K.massa(poli2([frente(l*.5,alt+.6,3.6),frente(l*3,alt+1.3,2.4),frente(l*2.6,alt-1.7,4.4)]),k.gola||tom(k.camisa,1.12),{traco:.6,sombra:0});
+    if(k.botoes&&!bb&&de>.1&&!k.avental){K.risco([frente(0,alt-3),frente(0,4)],sombraCor(k.camisa),.5);for(const h of [alt-6,alt-10,alt-14])if(h>4)K.massa(circ(...frente(0,h,5),.75),k.botoes,{traco:.45,sombra:0})}
+    if(k.cracha&&de>.1)K.massa(poli2([frente(2.4,alt-7,5.4),frente(5.6,alt-7,5.4),frente(5.6,alt-9.4,5.4),frente(2.4,alt-9.4,5.4)]),'#ffffff',{traco:.5,sombra:0});
+    if(k.alca){const cr='#8a5230',ponto=de>-.3?frente:tras;K.risco([ponto(5,alt+.4,3.4),ponto(0,alt*.55,5.6),ponto(-6.4,4,4)],TRACO,2.6);K.risco([ponto(5,alt+.4,3.4),ponto(0,alt*.55,5.6),ponto(-6.4,4,4)],cr,1.5)}
+    if(bb&&de>-.3){for(const l of [-1,1]){K.risco([frente(l*2.6,alt*.5,4.6),frente(l*3,alt+.6,2.6)],calca,1.6);K.cheio(circ(...frente(l*2.4,alt*.46,5),.8),'#f4d24a')}}
+  };
+  const bolsa=()=>{const cr='#8a5230',p=T(-9.6*co,2);K.massa(macio([[p[0]-4,p[1]-4],[p[0]+4,p[1]-4],[p[0]+4.4,p[1]+4.6],[p[0]-4.4,p[1]+4.6]]),cr);K.massa(poli2([[p[0]-3.8,p[1]-3.6],[p[0]+3.8,p[1]-3.6],[p[0]+3,p[1]],[p[0]-3,p[1]]]),tom(cr,1.18),{traco:.55,sombra:0});K.cheio(circ(p[0],p[1],.8),'#f4d24a')};
+  /* ---- braços e mãos ---- */
+  const bracos=[E.be,E.bd].map(([q0,j,m],i)=>{
+    const l=i?1:-1,a=v(q0),b=v(j),f=v(m),gb=bb?1.3:fem||crianca?.9:1.05;
+    /* o ombro encosta no tronco */
+    const om=T(l*(omb-1.6*gb)*(co>=0?1:-1)*Math.min(1,Math.abs(co)*1.4),alt-3);a[0]=om[0];a[1]=om[1];
+    return{d:(b[2]+f[2])/2,l,desenha:()=>{
+      const mx=f[0]+(f[0]-b[0])*.14,my=f[1]+(f[1]-b[1])*.14;
+      if(k.mangaCurta&&!bb){
+        K.massa(membro([[...mix(a,b,.45).slice(0,2),1.9*gb],[b[0],b[1],1.7*gb],[...mix(b,f,.3).slice(0,2),1.8*gb],[f[0],f[1],1.15*gb]]),pele,{dx:-1,dy:-.7});
+        K.massa(membro([[a[0],a[1],2.9*gb],[...mix(a,b,.62).slice(0,2),2.55*gb]]),k.camisa,{dx:-1.2,dy:-.8});
+      }else{
+        K.massa(membro([[a[0],a[1],2.8*gb],[b[0],b[1],2.25*gb],[...mix(b,f,.82).slice(0,2),2.05*gb]]),k.camisa,{dx:-1.2,dy:-.8});
+        K.massa(membro([[...mix(b,f,.78).slice(0,2),2.15*gb],[...mix(b,f,.88).slice(0,2),2.15*gb]]),k.punho||tom(k.camisa,.84),{traco:.6,sombra:0});
+      }
+      /* mão: palma, dedos juntos e polegar */
+      const dx=mx-b[0],dy=my-b[1],n=Math.hypot(dx,dy)||1,hx=dx/n,hy=dy/n,t=bb?1.2:crianca?.95:1;
+      K.massa(membro([[mx-hx*.6,my-hy*.6,1.75*t],[mx+hx*1.7,my+hy*1.7,1.3*t]]),pele,{traco:.75,dx:-.7,dy:-.5});
+      K.massa(membro([[mx-hx*.3-hy*l*1.2,my-hy*.3+hx*l*1.2,.75*t],[mx+hx*1.1-hy*l*1.9,my+hy*1.1+hx*l*1.9,.55*t]]),pele,{traco:.6,sombra:0});
+      K.risco([[mx+hx*1,my+hy*1],[mx+hx*2.6,my+hy*2.6]],sombraCor(pele),.4);
+    },mao:f};
+  });
+  /* ---- a bebê no colo ---- */
+  const bebe=()=>{
+    const B=aparencia('bebe'),C=(x,y,z)=>v([E.peito[0]+x,E.peito[1]+y,E.peito[2]+z]).slice(0,2),mac=B.saia||B.calca,X=-4.2;
+    for(const l of [-1,1]){const a=C(X+l*2,-14.5,11),j=C(X+l*4.6,-16,15),f=C(X+l*4.8,-20.6,14.6);
+      K.massa(membro([[...a,2.7],[...j,2.2],[...mix([...j,0],[...f,0],.5).slice(0,2),1.9]]),mac,{traco:.85});
+      K.massa(membro([[...mix([...j,0],[...f,0],.45).slice(0,2),1.75],[...f,1.3]]),B.pele,{traco:.85});
+      K.massa(oval2(f[0]+se*1.2,f[1]+.8,1.9,1.35),'#ffffff',{traco:.75,sombra:0})}
+    K.massa(macio([C(X-4.6,-16,11),C(X-4,-9,11),C(X-2.6,-6,11),C(X+2,-6,11),C(X+3.6,-9,11),C(X+4.2,-16,11),C(X,-18,11)]),B.camisa,{traco:.9});
+    K.massa(macio([C(X-4.6,-17,12),C(X-3.6,-12,12),C(X-2.6,-10.4,12),C(X+2.2,-10.4,12),C(X+3.2,-12,12),C(X+4.2,-17,12),C(X,-18.6,12)]),mac,{traco:.9});
+    for(const l of [-1,1]){K.risco([C(X+l*2.4,-10.8,12),C(X+l*2.9,-6.6,11)],mac,1.3);K.cheio(circ(...C(X+l*2.2,-11,13),.7),'#f4d24a')}
+    const mao=(a,b)=>{K.massa(membro([[...a,1.7],[...b,1.25]]),B.pele,{traco:.8,sombra:0});K.massa(circ(...b,1.35),B.pele,{traco:.8,sombra:0})};
+    mao(C(X+3,-9,12),C(X+6,-11.6,12.6));mao(C(X-3,-9,12),C(X-4.4,-12.6,14));
+    const cc=C(X-1,-.8,11),t=opts.tempo??0;
+    c.save();c.translate(cc[0],cc[1]);c.rotate(-.1*co*-1);cabecaAnime(c,K,B,phi,7.4,{pisca:(t%2.9)<.14});c.restore();
+  };
+  const frenteCorpo=v([0,0,10])[2]<=0;
+  /* ---- ordem: de trás para a frente ---- */
+  pn.forEach(p=>perna(p.j));
+  const atras=bracos.filter(b=>b.d>2.6).sort((a,b)=>b.d-a.d),adiante=bracos.filter(b=>!(b.d>2.6)).sort((a,b)=>b.d-a.d);
+  const pedido=()=>{
+    const m=colo?v([E.peito[0]+8,E.peito[1]-9,E.peito[2]+14]):bracos[1].mao;
+    if(opts.pedido&&!opts.caixa){const x=m[0]+se*2,y=m[1];
+      K.massa(poli2([[x-4,y-4.5],[x+4,y-4.5],[x,y+7]]),'#eaa84a');K.risco([[x-2.4,y-2.6],[x+1.4,y+2.2]],'#a86a24',.5);K.risco([[x+2.4,y-2.6],[x-1.4,y+2.2]],'#a86a24',.5);
+      opts.pedido.slice(0,4).forEach((s,i)=>{const by=y-7.4-i*5.8;K.massa(circ(x,by,4.3),S[s].c,{dx:-1.3,dy:-1});K.cheio(oval2(x-1.5,by-1.7,1.2,.8,-.6),'#ffffffaa')})}
+    if(opts.caixa){const x=m[0]+se*2,y=m[1];K.massa(poli2([[x-7,y-5],[x+7,y-5],[x+6,y+7],[x-6,y+7]]),opts.caixa,{dx:-2.4,dy:-.8});K.massa(poli2([[x-7.8,y-8],[x+7.8,y-8],[x+7.8,y-4.6],[x-7.8,y-4.6]]),'#ffffff')}
+  };
+  if(colo&&!frenteCorpo)bebe();
+  atras.forEach(b=>b.desenha());
+  if(!colo&&atras.some(b=>b.l===1))pedido();
+  tronco();
+  if(k.bolsa&&co*-se<=0.2&&de>-.3)bolsa();
+  if(colo&&frenteCorpo)bebe();
+  adiante.forEach(b=>b.desenha());
+  if(colo||!atras.some(b=>b.l===1))pedido();
+  if(k.bolsa&&de<=-.3)bolsa();
+  /* ---- cabeça ---- */
+  const rh=k.r*porte(id).cabeca,cab=v(E.cabeca),gira=(P.flip||0)*(se>=0?1:-1)+P.lean*se*.45;
+  const t=opts.tempo??0,pisca=((t+id.length*.7)%3.4)<.12;
+  c.save();c.translate(cab[0],cab[1]);c.rotate(gira);c.translate(0,-(rh-12.6));
+  cabecaAnime(c,K,k,phi,rh,{feliz:opts.feliz,pisca,boca:opts.boca});
+  c.restore();
+}
+
+/* ---------- desenho ---------- */
+const CACHE=new Map();let PIXELS=0;
+const CAIXA={x:-62,y:-30,w:124,h:170}; /* janela do boneco, em unidades: pés em (0,0), y para cima */
+/* opts: {pedido, caixa, patins, fantasma, cache, tempo, feliz, boca} */
+function boneco(c,id,P,phi,opts={}){
+  const k=aparencia(id),m=c.getTransform(),escala=Math.hypot(m.a,m.b)*k.esc;
+  if(escala<=0)return;
+  c.save();c.scale(k.esc*P.sx,k.esc*P.sy);
+  if(opts.cache){ /* reaproveita o desenho: mesma animação, mesmo ângulo, mesmo tamanho */
+    const esc=Math.min(8,Math.pow(2,Math.round(Math.log2(escala)*3)/3)),chave=[id,opts.cache,((Math.round(phi/.2618)%24)+24)%24,esc.toFixed(2)].join('|');
+    let s=CACHE.get(chave);
+    if(s){CACHE.delete(chave);CACHE.set(chave,s)}
+    else{s=document.createElement('canvas');s.width=Math.ceil(CAIXA.w*esc);s.height=Math.ceil(CAIXA.h*esc);
+      const g=s.getContext('2d');g.setTransform(esc,0,0,esc,-CAIXA.x*esc,(CAIXA.y+CAIXA.h)*esc);corpoAnime(g,id,P,phi,opts);
+      CACHE.set(chave,s);PIXELS+=s.width*s.height;
+      while(PIXELS>9e6){const k0=CACHE.keys().next().value,v=CACHE.get(k0);PIXELS-=v.width*v.height;CACHE.delete(k0)}}
+    c.drawImage(s,CAIXA.x,-(CAIXA.y+CAIXA.h),s.width/(s.width/CAIXA.w),CAIXA.h);
+  }else corpoAnime(c,id,P,phi,opts);
+  c.restore();
 }
 /* ===== visões 3D (3ª e 1ª pessoa): projeção própria em canvas, estilo desenho animado ===== */
 const TINTA='#3a1c14';
@@ -2247,14 +2139,12 @@ async function falaVoz(nome){
     f.start();c.fonte=f;c.an=an;c.tocou=(c.tocou||0)+1;c.dur=Math.max(c.dur,c.t+buf.duration+1.8);
   }catch(e){}
 }
-const telaBoneco=v=>{if(G3&&G3.cv.width!==v)G3.cv.width=G3.cv.height=v}; /* close precisa de mais resolução */
 function cena(nome,depoisDela){
   const q=CFG.cenas[nome];
   if(!q||!q.length)return depoisDela();
   liga();
   q.forEach(c=>figura(c.img));
   CENA={q,i:0,fim:depoisDela,t:0,fonte:null};
-  telaBoneco(768);
   mostra('cena');quadro();
   requestAnimationFrame(anima);
 }
@@ -2291,7 +2181,7 @@ function quadro(){
   if(c.audio)falaVoz(c.audio);
 }
 function avancaCena(){if(!CENA)return;CENA.i++;if(CENA.i>=CENA.q.length)pulaCena();else quadro()}
-function pulaCena(){if(!CENA)return;calaVoz();const f=CENA.fim;CENA=null;telaBoneco(384);f()}
+function pulaCena(){if(!CENA)return;calaVoz();const f=CENA.fim;CENA=null;f()}
 function volume(){
   if(!CENA.an||!CENA.fonte)return 0;
   const d=new Uint8Array(CENA.an.fftSize);CENA.an.getByteTimeDomainData(d);
@@ -2933,14 +2823,13 @@ const CORTE=1.15,TURBO=2.6;
 function turbo(){
   if(!livreParaAgir()||M.dentro||M.corte||M.turbo>0||(M.energia||0)<1)return;
   M.energia=0;M.corte={t:0};M.alvo=null;M.segurando=false;$('#bairro').classList.add('golpe');
-  if(G3&&!G3.perdeu)G3.cv.width=G3.cv.height=768;
   SOM.festa();
 }
 /* devolve true enquanto a cena curta roda (o jogo e o relógio do sorvete param) */
 function atualizaTurbo(dt){
   if(M.corte){
     M.corte.t+=dt;
-    if(M.corte.t>=CORTE){M.corte=null;$('#bairro').classList.remove('golpe');M.turbo=TURBO;if(G3&&!G3.perdeu)G3.cv.width=G3.cv.height=384;
+    if(M.corte.t>=CORTE){M.corte=null;$('#bairro').classList.remove('golpe');M.turbo=TURBO;
       const d=dirMundo();if(d){M.fx=d.x;M.fy=d.y}else{M.fx=Math.cos(M.face);M.fy=Math.sin(M.face)}
       M.vx=M.fx*520;M.vy=M.fy*520;poeira(18);SOM.brr()}
     return true;
